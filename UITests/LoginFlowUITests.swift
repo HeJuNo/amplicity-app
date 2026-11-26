@@ -84,6 +84,28 @@ final class LoginFlowUITests: XCTestCase {
         app.buttons["Fertig"].firstMatch.tap()
     }
 
+    func testInvoiceSelectionShowsShareAction() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+
+        let select = app.buttons["invoices.select"]
+        XCTAssertTrue(select.waitForExistence(timeout: 10))
+        select.tap()
+
+        app.cells.element(boundBy: 0).tap()
+        app.cells.element(boundBy: 1).tap()
+
+        let share = app.buttons["invoices.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertTrue(share.isEnabled)
+        XCTAssertTrue(share.label.contains("2"))
+
+        app.buttons["Abbrechen"].firstMatch.tap()
+    }
+
     func testSettingsShowsDefaultZoom() throws {
         let app = try launchAndSignIn()
 

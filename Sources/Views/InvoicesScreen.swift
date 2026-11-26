@@ -8,6 +8,11 @@ struct InvoicesScreen: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
 
+    @State private var isSelecting = false
+    @State private var selected: Set<Int> = []
+    @State private var isPreparingShare = false
+    @State private var shareError: String?
+
     var body: some View {
         NavigationStack {
             List {
@@ -30,12 +35,30 @@ struct InvoicesScreen: View {
                     )
                 } else {
                     ForEach(items) { invoice in
-                        NavigationLink {
-                            InvoiceDetailScreen(invoice: invoice)
-                        } label: {
-                            InvoiceRow(invoice: invoice)
+                        if isSelecting {
+                            Button {
+                                toggleSelection(invoice)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: selectionIcon(for: invoice))
+                                        .font(.title3)
+                                        .foregroundStyle(
+                                            selected.contains(invoice.id) ? Color.accentColor : .secondary
+                                        )
+                                    InvoiceRow(invoice: invoice)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("invoices.row")
+                        } else {
+                            NavigationLink {
+                                InvoiceDetailScreen(invoice: invoice)
+                            } label: {
+                                InvoiceRow(invoice: invoice)
+                            }
+                            .accessibilityIdentifier("invoices.row")
                         }
-                        .accessibilityIdentifier("invoices.row")
                     }
 
                     if let next = Paging.nextPage(current: page, totalPages: totalPages) {
@@ -62,10 +85,48 @@ struct InvoicesScreen: View {
                     ProgressView()
                 }
             }
+            .overlay {
+                if isPreparingShare {
+                    ZStack {
+                        Color.black.opacity(0.15)
+                            .ignoresSafeArea()
+                        ProgressView("Rechnungen werden vorbereitet …")
+                            .padding(18)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
             .navigationTitle("Rechnungen")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AccountMenu()
+                if isSelecting {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Abbrechen") {
+                            cancelSelection()
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button {
+                            Task { await shareSelected() }
+                        } label: {
+                            Label(
+                                selected.isEmpty ? "Teilen" : "Teilen (\(selected.count))",
+                                systemImage: "square.and.arrow.up"
+                            )
+                        }
+                        .disabled(selected.isEmpty || isPreparingShare)
+                        .accessibilityIdentifier("invoices.share")
+                    }
+                } else {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Auswählen") {
+                            isSelecting = true
+                        }
+                        .disabled(items.isEmpty)
+                        .accessibilityIdentifier("invoices.select")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AccountMenu()
+                    }
                 }
             }
             .refreshable { await load(page: 0) }
@@ -74,6 +135,61 @@ struct InvoicesScreen: View {
                     await load(page: 0)
                 }
             }
+            .alert("Teilen nicht möglich", isPresented: Binding(
+                get: { shareError != nil },
+                set: { if !$0 { shareError = nil } }
+            )) {
+                Button("OK", role: .cancel) {
+                    shareError = nil
+                }
+            } message: {
+                Text(shareError ?? "")
+            }
+        }
+    }
+
+    private func selectionIcon(for invoice: Invoice) -> String {
+        selected.contains(invoice.id) ? "checkmark.circle.fill" : "circle"
+    }
+
+    private func toggleSelection(_ invoice: Invoice) {
+        if selected.contains(invoice.id) {
+            selected.remove(invoice.id)
+        } else {
+            selected.insert(invoice.id)
+        }
+    }
+
+    private func cancelSelection() {
+        isSelecting = false
+        selected.removeAll()
+    }
+
+    private func shareSelected() async {
+        let chosen = items.filter { selected.contains($0.id) }
+        guard !chosen.isEmpty else { return }
+
+        isPreparingShare = true
+        defer { isPreparingShare = false }
+
+        do {
+            let package = try await InvoiceShareBuilder.build(invoices: chosen, api: env.api)
+            let presented = SharePresenter.present(
+                items: package.fileURLs,
+                subject: package.subject
+            ) {
+                try? FileManager.default.removeItem(at: package.directory)
+            }
+
+            if presented {
+                isSelecting = false
+                selected.removeAll()
+            } else {
+                try? FileManager.default.removeItem(at: package.directory)
+                shareError = "Die Teilen-Ansicht konnte nicht geöffnet werden."
+            }
+        } catch {
+            shareError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 
