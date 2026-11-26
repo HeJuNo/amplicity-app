@@ -110,21 +110,32 @@ private struct SessionRow: View {
                     .foregroundStyle(.secondary)
             }
 
-            HStack {
+            HStack(spacing: 16) {
                 if let energy = session.consumptionValue {
-                    Label(Format.energyKWh(energy), systemImage: "bolt")
+                    metric(icon: "bolt", text: Format.energyKWh(energy))
                 }
                 if let start = session.chargeStartDate {
-                    Label(Format.duration(from: start, to: session.chargeEndDate), systemImage: "clock")
+                    metric(icon: "clock", text: Format.duration(from: start, to: session.chargeEndDate))
                 }
-                Spacer()
+                Spacer(minLength: 8)
                 Text(Format.currency(session.total, code: session.currency ?? "EUR"))
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
             }
-            .font(.caption)
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 4)
+    }
+
+    private func metric(icon: String, text: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.caption2)
+                .frame(width: 12, alignment: .center)
+            Text(text)
+                .font(.caption)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
     }
 }
