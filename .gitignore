@@ -9,3 +9,5 @@ buildlog/
 screenshots/
 TestResults.xcresult
 ._*
+.skillopt-sleep/
+.superpowers/

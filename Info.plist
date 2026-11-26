@@ -35,6 +35,8 @@
 	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>LadePilot nutzt die Kamera, um den QR-Code am Ladepunkt zu scannen.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>LadePilot zeigt dir Ladepunkte in deiner Nähe.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

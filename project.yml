@@ -51,6 +51,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: "LadePilot nutzt die Kamera, um den QR-Code am Ladepunkt zu scannen."
+        NSLocationWhenInUseUsageDescription: "LadePilot zeigt dir Ladepunkte in deiner Nähe."
         CFBundleURLTypes:
           - CFBundleURLName: eu.ladepilot.app
             CFBundleURLSchemes: [ladepilot]

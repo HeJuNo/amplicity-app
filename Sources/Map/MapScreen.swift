@@ -8,6 +8,8 @@ struct MapScreen: View {
     @State private var showScanner = false
     @State private var chargeTarget: ChargeTarget?
     @State private var pendingChargeID: String?
+    @State private var locationProvider = LocationProvider()
+    @State private var didCenterOnUser = false
 
     private struct ChargeTarget: Identifiable {
         let id: String
@@ -21,6 +23,8 @@ struct MapScreen: View {
     var body: some View {
         NavigationStack {
             Map(position: $position) {
+                UserAnnotation()
+
                 ForEach(env.map.devices) { device in
                     Annotation("", coordinate: device.coordinate) {
                         Button {
@@ -77,9 +81,28 @@ struct MapScreen: View {
                 }
             }
             .task {
-                if env.map.devices.isEmpty {
+                if ProcessInfo.processInfo.arguments.contains("-uiTestDisableLocation") {
+                    if env.map.devices.isEmpty {
+                        await env.map.load(region: Self.austria)
+                    }
+                    return
+                }
+                locationProvider.requestCurrentLocation()
+                let deadline = Date().addingTimeInterval(3)
+                while locationProvider.coordinate == nil, !locationProvider.isResolved, Date() < deadline {
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                if let coordinate = locationProvider.coordinate {
+                    centerOnUser(coordinate)
+                } else if env.map.devices.isEmpty {
                     await env.map.load(region: Self.austria)
                 }
+            }
+            .onChange(of: locationProvider.coordinate?.latitude) { _, _ in
+                centerOnUserIfReady()
+            }
+            .onChange(of: locationProvider.coordinate?.longitude) { _, _ in
+                centerOnUserIfReady()
             }
             .sheet(item: $selected, onDismiss: {
                 if let id = pendingChargeID {
@@ -105,6 +128,19 @@ struct MapScreen: View {
                 ChargeScreen(deviceID: target.id)
             }
         }
+    }
+
+    private func centerOnUserIfReady() {
+        guard let coordinate = locationProvider.coordinate else { return }
+        centerOnUser(coordinate)
+    }
+
+    private func centerOnUser(_ coordinate: CLLocationCoordinate2D) {
+        guard !didCenterOnUser else { return }
+        didCenterOnUser = true
+        let region = MapRegion.around(coordinate)
+        position = .region(region)
+        Task { await env.map.load(region: region) }
     }
 
     private func marker(for device: MapDevice) -> some View {

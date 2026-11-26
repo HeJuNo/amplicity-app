@@ -17,6 +17,7 @@ final class LoginFlowUITests: XCTestCase {
         }
 
         let app = XCUIApplication()
+        app.launchArguments.append("-uiTestDisableLocation")
         app.launch()
 
         if !app.tabBars.buttons["Karte"].waitForExistence(timeout: 5) {
