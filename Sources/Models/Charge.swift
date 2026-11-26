@@ -41,8 +41,11 @@ struct Card: Decodable, Identifiable, Equatable {
     let preferred: Bool?
 
     var displayName: String {
-        let brand = (cardBrand ?? "Karte").capitalized
-        return "\(brand) •••• \(last4 ?? "????")"
+        let raw = (cardBrand ?? "").lowercased()
+        let known = ["visa", "mastercard", "amex", "american express", "discover",
+                     "diners", "diners club", "jcb", "unionpay", "maestro", "cartes bancaires"]
+        let label = known.contains(raw) ? raw.capitalized : "Karte"
+        return "\(label) •••• \(last4 ?? "????")"
     }
 }
 

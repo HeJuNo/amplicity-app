@@ -104,6 +104,12 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(cards[0].preferred, false)
     }
 
+    func testUnknownCardBrandUsesGenericLabel() throws {
+        let json = #"{"id":"pm_test2","cardBrand":"19120","cardType":"AT","last4":"9999","preferred":false}"#
+        let card = try decoder.decode(Card.self, from: Data(json.utf8))
+        XCTAssertEqual(card.displayName, "Karte •••• 9999")
+    }
+
     func testDecodesDeviceAndComputesPrices() throws {
         let json = #"""
         {
