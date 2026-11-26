@@ -52,6 +52,38 @@ final class LoginFlowUITests: XCTestCase {
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
     }
 
+    func testAccountInformationShowsProfileAndCards() throws {
+        let app = try launchAndSignIn()
+
+        let menu = app.buttons["account.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+
+        let info = app.buttons["Kontoinformationen"]
+        XCTAssertTrue(info.waitForExistence(timeout: 5))
+        info.tap()
+
+        XCTAssertTrue(app.navigationBars["Kontoinformationen"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] 'konto'")
+        ).firstMatch.waitForExistence(timeout: 10))
+
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] 'zahlungsmittel'")
+        ).firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS '••••'")
+        ).firstMatch.waitForExistence(timeout: 10))
+
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS[c] 'aktivität'")
+        ).firstMatch.waitForExistence(timeout: 10))
+
+        app.buttons["Fertig"].firstMatch.tap()
+    }
+
     func testChargeScreenOpensForScannedDeviceWithoutPaying() throws {
         let app = try launchAndSignIn()
 

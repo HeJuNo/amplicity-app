@@ -10,6 +10,16 @@ final class AuthStore {
     private(set) var isRestoring = true
     private(set) var profile: Profile?
 
+    var sessionExpiry: Date? {
+        guard let token = keychain.read(), let exp = JWT.claims(from: token)?.exp else { return nil }
+        return Date(timeIntervalSince1970: exp)
+    }
+
+    var sessionRoles: [String] {
+        guard let token = keychain.read() else { return [] }
+        return JWT.claims(from: token)?.authorities?.map(\.authority) ?? []
+    }
+
     init(api: APIClient, keychain: KeychainStore = KeychainStore()) {
         self.api = api
         self.keychain = keychain
