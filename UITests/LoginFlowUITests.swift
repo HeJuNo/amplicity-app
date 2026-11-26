@@ -84,6 +84,26 @@ final class LoginFlowUITests: XCTestCase {
         app.buttons["Fertig"].firstMatch.tap()
     }
 
+    func testSettingsShowsDefaultZoom() throws {
+        let app = try launchAndSignIn()
+
+        let menu = app.buttons["account.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.tap()
+
+        let settings = app.buttons["Einstellungen"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+
+        XCTAssertTrue(app.navigationBars["Einstellungen"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Standard-Zoom"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS 'Umkreis um den aktuellen Standort'")
+        ).firstMatch.exists)
+
+        app.buttons["Fertig"].firstMatch.tap()
+    }
+
     func testDeviceSheetShowsChargingPointName() throws {
         let app = try launchAndSignIn()
 

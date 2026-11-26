@@ -3,7 +3,14 @@ import SwiftUI
 struct AccountMenu: View {
     @Environment(AppEnvironment.self) private var env
     @State private var confirmSignOut = false
-    @State private var showAccountInfo = false
+    @State private var sheet: AccountSheet?
+
+    private enum AccountSheet: String, Identifiable {
+        case info
+        case settings
+
+        var id: String { rawValue }
+    }
 
     var body: some View {
         Menu {
@@ -15,9 +22,14 @@ struct AccountMenu: View {
                 Divider()
             }
             Button {
-                showAccountInfo = true
+                sheet = .info
             } label: {
                 Label("Kontoinformationen", systemImage: "person.text.rectangle")
+            }
+            Button {
+                sheet = .settings
+            } label: {
+                Label("Einstellungen", systemImage: "gearshape")
             }
             Divider()
             Link("Amplicity-Netz", destination: Config.appURL)
@@ -29,8 +41,13 @@ struct AccountMenu: View {
         }
         .accessibilityIdentifier("account.menu")
         .accessibilityLabel("Konto")
-        .sheet(isPresented: $showAccountInfo) {
-            AccountInfoScreen()
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .info:
+                AccountInfoScreen()
+            case .settings:
+                SettingsScreen()
+            }
         }
         .confirmationDialog("Abmelden?", isPresented: $confirmSignOut) {
             Button("Abmelden", role: .destructive) {

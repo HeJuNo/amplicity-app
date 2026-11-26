@@ -36,6 +36,15 @@ final class MapRequestBuilderTests: XCTestCase {
         XCTAssertEqual(MapRequestBuilder.request(for: region).zoom, 11)
     }
 
+    func testUserRegionUsesConfiguredRadius() {
+        let region = MapRegion.around(
+            CLLocationCoordinate2D(latitude: 47.07, longitude: 15.44),
+            radiusMeters: 10_000
+        )
+        XCTAssertEqual(region.span.latitudeDelta * 111, 20, accuracy: 2)
+        XCTAssertEqual(MapRequestBuilder.request(for: region).zoom, 10)
+    }
+
     func testHugeSpanClampsToZoom5() {
         let region = MKCoordinateRegion(
             center: CLLocationCoordinate2D(latitude: 0, longitude: 0),

@@ -1,14 +1,17 @@
 import MapKit
 
 enum MapRegion {
-    static let userRadiusMeters: CLLocationDistance = 5_000
+    static let defaultRadiusMeters: CLLocationDistance = 5_000
 
-    /// A square around the coordinate with a 5 km radius.
-    static func around(_ coordinate: CLLocationCoordinate2D) -> MKCoordinateRegion {
+    /// A square around the coordinate with the given radius.
+    static func around(
+        _ coordinate: CLLocationCoordinate2D,
+        radiusMeters: CLLocationDistance = defaultRadiusMeters
+    ) -> MKCoordinateRegion {
         MKCoordinateRegion(
             center: coordinate,
-            latitudinalMeters: userRadiusMeters * 2,
-            longitudinalMeters: userRadiusMeters * 2
+            latitudinalMeters: radiusMeters * 2,
+            longitudinalMeters: radiusMeters * 2
         )
     }
 }

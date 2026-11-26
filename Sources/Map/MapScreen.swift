@@ -10,6 +10,7 @@ struct MapScreen: View {
     @State private var pendingChargeID: String?
     @State private var locationProvider = LocationProvider()
     @State private var didCenterOnUser = false
+    @AppStorage("mapDefaultRadiusKM") private var defaultRadiusKM = 5
 
     private struct ChargeTarget: Identifiable {
         let id: String
@@ -104,6 +105,13 @@ struct MapScreen: View {
             .onChange(of: locationProvider.coordinate?.longitude) { _, _ in
                 centerOnUserIfReady()
             }
+            .onChange(of: defaultRadiusKM) { _, _ in
+                guard let coordinate = locationProvider.coordinate else { return }
+                didCenterOnUser = true
+                let region = regionAroundUser(coordinate)
+                position = .region(region)
+                Task { await env.map.load(region: region) }
+            }
             .sheet(item: $selected, onDismiss: {
                 if let id = pendingChargeID {
                     pendingChargeID = nil
@@ -138,9 +146,13 @@ struct MapScreen: View {
     private func centerOnUser(_ coordinate: CLLocationCoordinate2D) {
         guard !didCenterOnUser else { return }
         didCenterOnUser = true
-        let region = MapRegion.around(coordinate)
+        let region = regionAroundUser(coordinate)
         position = .region(region)
         Task { await env.map.load(region: region) }
+    }
+
+    private func regionAroundUser(_ coordinate: CLLocationCoordinate2D) -> MKCoordinateRegion {
+        MapRegion.around(coordinate, radiusMeters: Double(defaultRadiusKM) * 1_000)
     }
 
     private func marker(for device: MapDevice) -> some View {
