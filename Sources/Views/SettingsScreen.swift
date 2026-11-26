@@ -10,17 +10,28 @@ struct SettingsScreen: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("Standard-Zoom", selection: $defaultRadiusKM) {
-                        ForEach(options, id: \.self) { kilometers in
-                            Text("\(kilometers) km").tag(kilometers)
+                    ForEach(options, id: \.self) { kilometers in
+                        Button {
+                            defaultRadiusKM = kilometers
+                        } label: {
+                            HStack {
+                                Text("\(kilometers) km")
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if defaultRadiusKM == kilometers {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Color.accentColor)
+                                }
+                            }
                         }
+                        .accessibilityIdentifier("settings.zoom.\(kilometers)")
                     }
-                    .accessibilityIdentifier("settings.zoom")
                 } header: {
-                    Text("Karte")
+                    Text("Standard-Zoom")
                 } footer: {
                     Text("Umkreis um den aktuellen Standort beim Öffnen der Karte und beim Zentrieren.")
                 }
+
             }
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
