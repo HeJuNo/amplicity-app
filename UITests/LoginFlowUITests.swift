@@ -84,6 +84,34 @@ final class LoginFlowUITests: XCTestCase {
         app.buttons["Fertig"].firstMatch.tap()
     }
 
+    func testDeviceSheetShowsChargingPointName() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Karte"].firstMatch.tap()
+        let markers = app.buttons.matching(identifier: "map.marker")
+        XCTAssertTrue(markers.firstMatch.waitForExistence(timeout: 25))
+
+        var opened = false
+        let count = min(markers.count, 25)
+        for index in 0..<count {
+            let marker = markers.element(boundBy: index)
+            guard marker.isHittable else { continue }
+            marker.tap()
+            opened = true
+            break
+        }
+        XCTAssertTrue(opened)
+
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label BEGINSWITH 'Ladepunkt-ID'")
+        ).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label BEGINSWITH 'Stecker'")
+        ).firstMatch.waitForExistence(timeout: 10))
+
+        app.buttons["Schließen"].firstMatch.tap()
+    }
+
     func testChargeScreenOpensForScannedDeviceWithoutPaying() throws {
         let app = try launchAndSignIn()
 

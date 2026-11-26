@@ -16,8 +16,11 @@ struct DeviceSheet: View {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(device.deviceName ?? device.deviceId)
+                        Text(deviceTitle)
                             .font(.headline)
+                        Text("Ladepunkt-ID: \(device.deviceId)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         if let address = device.deviceAddress, !address.isEmpty {
                             Text(address)
                                 .font(.subheadline)
@@ -67,12 +70,17 @@ struct DeviceSheet: View {
                     Section("Stecker") {
                         if let connectors = details.connectors, !connectors.isEmpty {
                             ForEach(connectors) { connector in
-                                HStack {
+                                HStack(alignment: .top, spacing: 10) {
                                     Circle()
                                         .fill(StatusDescription.color(connector.status))
                                         .frame(width: 8, height: 8)
+                                        .padding(.top, 5)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("Stecker \(connector.connectorId)")
+                                        Text(deviceTitle)
+                                            .font(.subheadline.weight(.semibold))
+                                        Text("Stecker \(connector.connectorId)" + (connector.evseId.map { " · \($0)" } ?? ""))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
                                         Text(StatusDescription.label(connector.status))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
@@ -103,7 +111,7 @@ struct DeviceSheet: View {
                     .buttonStyle(.borderedProminent)
                 }
             }
-            .navigationTitle("Ladepunkt")
+            .navigationTitle(deviceTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -113,6 +121,11 @@ struct DeviceSheet: View {
             .task { await load() }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var deviceTitle: String {
+        let name = device.deviceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? device.deviceId : name
     }
 
     private func start(connectorID: Int?) {
