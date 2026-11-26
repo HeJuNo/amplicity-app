@@ -1,0 +1,6 @@
+Erste Version:
+- Amplicity-Konto anmelden und Ladevorgänge sowie Rechnungen ansehen
+- Karte des Amplicity-Ladenetzes mit Preisen und Steckerstatus
+- QR-Code am Ladepunkt scannen und die Ladung direkt in der App starten
+- Ladevorgang live verfolgen und beenden
+- Rechnungen als PDF ansehen und teilen

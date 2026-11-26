@@ -1,0 +1,75 @@
+import XCTest
+
+final class LoginFlowUITests: XCTestCase {
+    private func launchAndSignIn() throws -> XCUIApplication {
+        let environment = ProcessInfo.processInfo.environment
+        func value(_ key: String) -> String? {
+            for name in [key, "TEST_RUNNER_" + key] {
+                if let raw = environment[name], !raw.isEmpty, !raw.contains("${") {
+                    return raw
+                }
+            }
+            return nil
+        }
+        guard let user = value("LADEPILOT_TEST_USER"),
+              let password = value("LADEPILOT_TEST_PASS") else {
+            throw XCTSkip("LADEPILOT_TEST_USER/LADEPILOT_TEST_PASS not set")
+        }
+
+        let app = XCUIApplication()
+        app.launch()
+
+        if !app.tabBars.buttons["Karte"].waitForExistence(timeout: 5) {
+            let email = app.textFields["login.email"]
+            XCTAssertTrue(email.waitForExistence(timeout: 10))
+            email.tap()
+            email.typeText(user)
+
+            let passwordField = app.secureTextFields["login.password"]
+            passwordField.tap()
+            passwordField.typeText(password)
+
+            app.buttons["login.submit"].tap()
+        }
+
+        XCTAssertTrue(app.tabBars.buttons["Karte"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    func testLoginShowsMapSessionsAndInvoices() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Karte"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "map.marker").firstMatch.waitForExistence(timeout: 25))
+
+        app.tabBars.buttons["Sitzungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Ladevorgänge"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+
+        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+    }
+
+    func testChargeScreenOpensForScannedDeviceWithoutPaying() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Karte"].firstMatch.tap()
+        let scan = app.buttons["map.scan"]
+        XCTAssertTrue(scan.waitForExistence(timeout: 10))
+        scan.tap()
+
+        let field = app.textFields["scanner.manualID"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("ATGU11-2")
+        app.buttons["scanner.submit"].tap()
+
+        let start = app.buttons["charge.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 25))
+        XCTAssertFalse(start.isEnabled)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'ATGU11-2'")).firstMatch.exists)
+
+        app.buttons["Schließen"].firstMatch.tap()
+    }
+}
