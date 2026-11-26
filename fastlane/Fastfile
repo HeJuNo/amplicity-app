@@ -1,5 +1,5 @@
 # fastlane-Konfiguration fuer den GitHub-Browser-Build von LadePilot.
-# Match, App Store Connect API key, TestFlight; ein App-Target ohne Capabilities.
+# Match, App Store Connect API key, TestFlight; App plus Live-Activity-Widget.
 
 require "base64"
 
@@ -17,6 +17,9 @@ FASTLANE_KEY            = ENV["FASTLANE_KEY"]
 BUNDLE_ID = (ENV["BUNDLE_ID"].to_s.strip.empty? ? "com.#{TEAMID}.LadePilot" : ENV["BUNDLE_ID"].strip)
 APP_NAME  = "LadePilot"
 TARGET    = "LadePilot"
+WIDGET_APP_NAME = "LadePilot Widgets"
+WIDGET_TARGET   = "LadePilotWidgets"
+WIDGET_BUNDLE_ID = "#{BUNDLE_ID}.widgets"
 PROJECT   = "#{GITHUB_WORKSPACE}/LadePilot.xcodeproj"
 
 ENV["FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT"] = "120"
@@ -78,6 +81,7 @@ platform :ios do
     asc_api_key
 
     configure_bundle_id(APP_NAME, BUNDLE_ID, APP_CAPABILITIES)
+    configure_bundle_id(WIDGET_APP_NAME, WIDGET_BUNDLE_ID, APP_CAPABILITIES)
   end
 
   desc "Distribution-Zertifikat und App-Store-Profil erstellen/aktualisieren"
@@ -92,7 +96,7 @@ platform :ios do
       force: true,
       verbose: true,
       git_basic_authorization: match_auth,
-      app_identifier: [BUNDLE_ID]
+      app_identifier: [BUNDLE_ID, WIDGET_BUNDLE_ID]
     )
   end
 
@@ -158,11 +162,12 @@ platform :ios do
       type: "appstore",
       readonly: true,
       git_basic_authorization: match_auth,
-      app_identifier: [BUNDLE_ID]
+      app_identifier: [BUNDLE_ID, WIDGET_BUNDLE_ID]
     )
 
     mapping = Actions.lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
     profile_name = mapping[BUNDLE_ID]
+    widget_profile_name = mapping[WIDGET_BUNDLE_ID]
 
     update_code_signing_settings(
       path: PROJECT,
@@ -172,6 +177,16 @@ platform :ios do
       profile_name: profile_name,
       code_sign_identity: "iPhone Distribution",
       targets: [TARGET]
+    )
+
+    update_code_signing_settings(
+      path: PROJECT,
+      use_automatic_signing: false,
+      team_id: TEAMID,
+      bundle_identifier: WIDGET_BUNDLE_ID,
+      profile_name: widget_profile_name,
+      code_sign_identity: "iPhone Distribution",
+      targets: [WIDGET_TARGET]
     )
 
     xcargs = "CURRENT_PROJECT_VERSION=#{build_number}"
@@ -188,7 +203,10 @@ platform :ios do
       buildlog_path: "buildlog",
       xcargs: xcargs,
       export_options: {
-        provisioningProfiles: { BUNDLE_ID => profile_name }
+        provisioningProfiles: {
+          BUNDLE_ID => profile_name,
+          WIDGET_BUNDLE_ID => widget_profile_name
+        }
       }
     )
 

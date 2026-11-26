@@ -155,6 +155,7 @@ final class ChargeStore {
             active.save(session)
             progress = nil
             phase = .charging
+            startLiveActivity(sessionID: sessionID, connectionID: connectionID, startedAt: session.startedAt)
             connect(sessionID: sessionID)
             startValidityChecks(sessionID: sessionID)
         } catch StripeError.canceled {
@@ -199,6 +200,13 @@ final class ChargeStore {
             guard validity.valid else {
                 active.clear()
                 activeSession = nil
+                Task {
+                    await LiveActivityManager.shared.end(state: ChargeActivityAttributes.ContentState(
+                        status: "COMPLETED",
+                        progressKWh: nil,
+                        progressPercent: nil
+                    ))
+                }
                 if phase != .finished { phase = .idle }
                 return
             }
@@ -217,6 +225,11 @@ final class ChargeStore {
             details = try? await api.deviceMapDetails(id: session.connectionID)
         }
         phase = .charging
+        startLiveActivity(
+            sessionID: session.sessionID,
+            connectionID: session.connectionID,
+            startedAt: session.startedAt
+        )
         connect(sessionID: session.sessionID)
         startValidityChecks(sessionID: session.sessionID)
     }
@@ -240,8 +253,33 @@ final class ChargeStore {
 
     private func apply(_ update: ChargeProgress) {
         progress = update
+        Task {
+            await LiveActivityManager.shared.update(state: ChargeActivityAttributes.ContentState(
+                status: update.status ?? "CHARGING",
+                progressKWh: update.progressInKwh,
+                progressPercent: update.overallProgressPercentage
+            ))
+        }
         if StatusDescription.isTerminal(update.status) {
             finishCharge()
+        }
+    }
+
+    private func startLiveActivity(sessionID: String, connectionID: String, startedAt: Date) {
+        let state = ChargeActivityAttributes.ContentState(
+            status: progress?.status ?? "CHARGING",
+            progressKWh: progress?.progressInKwh,
+            progressPercent: progress?.overallProgressPercentage ?? 0
+        )
+        let name = device?.deviceName ?? connectionID
+        Task {
+            await LiveActivityManager.shared.startOrUpdate(
+                sessionID: sessionID,
+                deviceName: name,
+                connectionID: connectionID,
+                startedAt: startedAt,
+                state: state
+            )
         }
     }
 
@@ -263,6 +301,14 @@ final class ChargeStore {
     }
 
     private func finishCharge() {
+        let finalState = ChargeActivityAttributes.ContentState(
+            status: progress?.status ?? "COMPLETED",
+            progressKWh: progress?.progressInKwh,
+            progressPercent: progress?.overallProgressPercentage
+        )
+        Task {
+            await LiveActivityManager.shared.end(state: finalState)
+        }
         validityTask?.cancel()
         stopTimeoutTask?.cancel()
         validityTask = nil
@@ -276,6 +322,14 @@ final class ChargeStore {
     }
 
     func reset() {
+        let finalState = ChargeActivityAttributes.ContentState(
+            status: progress?.status ?? "CANCELLED",
+            progressKWh: progress?.progressInKwh,
+            progressPercent: progress?.overallProgressPercentage
+        )
+        Task {
+            await LiveActivityManager.shared.end(state: finalState)
+        }
         validityTask?.cancel()
         stopTimeoutTask?.cancel()
         validityTask = nil

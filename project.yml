@@ -30,6 +30,8 @@ targets:
         product: StripePaymentsUI
       - package: Stripe
         product: StripePayments
+      - target: LadePilotWidgets
+        embed: true
     settings:
       base:
         # Placeholder for local builds; CI sets com.<TEAMID>.LadePilot or BUNDLE_ID.
@@ -52,9 +54,36 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: "LadePilot nutzt die Kamera, um den QR-Code am Ladepunkt zu scannen."
         NSLocationWhenInUseUsageDescription: "LadePilot zeigt dir Ladepunkte in deiner Nähe."
+        NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: eu.ladepilot.app
             CFBundleURLSchemes: [ladepilot]
+  LadePilotWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - Widgets
+      - Sources/LiveActivity/ChargeActivityAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.ladepilot.widgets
+        PRODUCT_NAME: LadePilotWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "6.0"
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: YES
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: LadePilot
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   LadePilotTests:
     type: bundle.unit-test
     platform: iOS
