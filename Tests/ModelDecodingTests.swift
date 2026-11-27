@@ -239,6 +239,26 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(request.username, "u@example.com")
         XCTAssertEqual(request.companyName, "")
         XCTAssertEqual(request.language, "de")
+        XCTAssertEqual(request.alternativeEmail, "u@example.com")
+    }
+
+    func testProfilePrefersValidAlternativeEmail() throws {
+        let json = #"""
+        {
+          "userName": "u@example.com",
+          "alternativeEmail": "invoice@example.com"
+        }
+        """#
+
+        let profile = try decoder.decode(Profile.self, from: Data(json.utf8))
+        let request = profile.makeCreateRequest(
+            nonce: "pi_test",
+            deviceID: "ATGU3-1",
+            units: 3,
+            unitType: "KWH"
+        )
+
+        XCTAssertEqual(request.alternativeEmail, "invoice@example.com")
     }
 
     func testDecodesChargeProgress() throws {

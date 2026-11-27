@@ -36,6 +36,23 @@ enum StripePaymentService {
         return String(secret[..<range.lowerBound])
     }
 
+    /// A retry can get the same PaymentIntent back after a failed /charge/create.
+    /// If it is already authorized, reuse it instead of opening PaymentSheet again.
+    static func authorizedIntentID(clientSecret: String) async -> String? {
+        guard let intentID = paymentIntentID(fromClientSecret: clientSecret),
+              let retrieved = try? await STPAPIClient.shared.retrievePaymentIntent(
+                  withClientSecret: clientSecret
+              ),
+              isAuthorized(retrieved.status)
+        else {
+            return nil
+        }
+        Log.stripe.notice(
+            "intent already authorized pi=\(intentID) status=\(String(describing: retrieved.status))"
+        )
+        return intentID
+    }
+
     static func presentPaymentSheet(clientSecret: String) async throws -> String {
         guard let viewController = topViewController() else {
             Log.stripe.error("payment sheet: no presenting view controller")

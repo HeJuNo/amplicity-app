@@ -18,6 +18,7 @@ final class ChargeStore {
     private let api: APIClient
     private let auth: AuthStore
     private let active: ActiveSessionStore
+    private let pending: PendingAuthorizationStore
     /// Debug-only: authorize the card, then stop before /charge/create.
     let isAuthorizationTest: Bool
 
@@ -40,11 +41,13 @@ final class ChargeStore {
         api: APIClient,
         auth: AuthStore,
         active: ActiveSessionStore,
+        pending: PendingAuthorizationStore = PendingAuthorizationStore(),
         authorizationTest: Bool = false
     ) {
         self.api = api
         self.auth = auth
         self.active = active
+        self.pending = pending
         self.isAuthorizationTest = authorizationTest
     }
 
@@ -169,6 +172,43 @@ final class ChargeStore {
             }
         }
 
+        // A previous /charge/create can fail after the card was authorized. Try
+        // that intent first instead of creating a new one and charging again.
+        if !isAuthorizationTest,
+           let pendingCharge = pending.current,
+           pendingCharge.connectionID == connectionID,
+           abs(pendingCharge.units - units) < 0.001,
+           pendingCharge.unitType == unitType,
+           pendingCharge.userName.isEmpty || pendingCharge.userName == (profile.userName ?? "") {
+            Log.charge.notice(
+                "start: retrying pending authorized intent pi=\(pendingCharge.intentID)"
+            )
+            do {
+                let started = try await performCreateCharge(
+                    intentID: pendingCharge.intentID,
+                    profile: profile,
+                    units: units,
+                    unitType: unitType,
+                    connectionID: connectionID
+                )
+                if started { return }
+                return
+            } catch let error as APIError {
+                Log.charge.error("start: pending intent create failed: \(Log.describe(error))")
+                if case .http(400, _, _) = error {
+                    pending.clear()
+                    // Fall through to a fresh /charge/intent.
+                } else {
+                    fail("Die Zahlung wurde autorisiert, aber die Ladung konnte nicht gestartet werden. Bitte prüfe dein Konto.")
+                    return
+                }
+            } catch {
+                Log.charge.error("start: pending intent create failed: \(Log.describe(error))")
+                fail("Die Zahlung wurde autorisiert, aber die Ladung konnte nicht gestartet werden. Bitte prüfe dein Konto.")
+                return
+            }
+        }
+
         var paymentDone = false
         do {
             Log.charge.info("start: creating payment intent")
@@ -185,10 +225,20 @@ final class ChargeStore {
             // The backend creates PaymentIntents with customer: null, so saved
             // cards (attached to a Stripe customer) cannot be confirmed directly.
             // PaymentSheet matches the web checkout and also handles 3DS.
-            Log.charge.info("start: presenting payment sheet pi=\(paymentIntentID)")
-            let intentID = try await StripePaymentService.presentPaymentSheet(
+            let intentID: String
+            if let authorizedID = await StripePaymentService.authorizedIntentID(
                 clientSecret: intent.clientToken
-            )
+            ) {
+                Log.charge.notice(
+                    "start: reusing authorized intent pi=\(authorizedID), skipping payment sheet"
+                )
+                intentID = authorizedID
+            } else {
+                Log.charge.info("start: presenting payment sheet pi=\(paymentIntentID)")
+                intentID = try await StripePaymentService.presentPaymentSheet(
+                    clientSecret: intent.clientToken
+                )
+            }
             paymentDone = true
             Log.charge.notice("start: payment completed pi=\(intentID)")
 
@@ -200,41 +250,14 @@ final class ChargeStore {
                 return
             }
 
-            phase = .starting
-
-            let request = profile.makeCreateRequest(
-                nonce: intentID,
-                deviceID: connectionID,
+            let started = try await performCreateCharge(
+                intentID: intentID,
+                profile: profile,
                 units: units,
-                unitType: unitType
+                unitType: unitType,
+                connectionID: connectionID
             )
-            Log.charge.info(
-                "start: creating charge pi=\(intentID) device=\(connectionID) units=\(units) unit=\(unitType)"
-            )
-            let response = try await api.createCharge(request)
-            Log.charge.info(
-                "start: create response paymentSuccess=\(response.paymentSuccess) session=\(response.sessionId ?? "-")"
-            )
-
-            guard response.paymentSuccess, let sessionID = response.sessionId, !sessionID.isEmpty else {
-                Log.charge.error("start: backend did not confirm payment or session")
-                fail("Die Zahlung wurde nicht bestätigt.")
-                return
-            }
-
-            let session = ActiveSession(
-                sessionID: sessionID,
-                connectionID: connectionID,
-                startedAt: Date()
-            )
-            activeSession = session
-            active.save(session)
-            progress = nil
-            phase = .charging
-            Log.charge.notice("start: charging session=\(sessionID) device=\(connectionID)")
-            startLiveActivity(sessionID: sessionID, connectionID: connectionID, startedAt: session.startedAt)
-            connect(sessionID: sessionID)
-            startValidityChecks(sessionID: sessionID)
+            if !started { return }
         } catch StripeError.canceled {
             Log.charge.info("start: payment canceled by user")
             phase = .ready
@@ -246,6 +269,60 @@ final class ChargeStore {
                 fail(Self.message(for: error))
             }
         }
+    }
+
+    @discardableResult
+    private func performCreateCharge(
+        intentID: String,
+        profile: Profile,
+        units: Double,
+        unitType: String,
+        connectionID: String
+    ) async throws -> Bool {
+        phase = .starting
+        pending.save(PendingAuthorization(
+            intentID: intentID,
+            connectionID: connectionID,
+            units: units,
+            unitType: unitType,
+            userName: profile.userName ?? ""
+        ))
+
+        let request = profile.makeCreateRequest(
+            nonce: intentID,
+            deviceID: connectionID,
+            units: units,
+            unitType: unitType
+        )
+        Log.charge.info(
+            "start: creating charge pi=\(intentID) device=\(connectionID) units=\(units) unit=\(unitType)"
+        )
+        let response = try await api.createCharge(request)
+        Log.charge.info(
+            "start: create response paymentSuccess=\(response.paymentSuccess) session=\(response.sessionId ?? "-")"
+        )
+
+        guard response.paymentSuccess, let sessionID = response.sessionId, !sessionID.isEmpty else {
+            Log.charge.error("start: backend did not confirm payment or session")
+            fail("Die Zahlung wurde nicht bestätigt.")
+            return false
+        }
+
+        pending.clear()
+        let session = ActiveSession(
+            sessionID: sessionID,
+            connectionID: connectionID,
+            startedAt: Date()
+        )
+        activeSession = session
+        active.save(session)
+        progress = nil
+        phase = .charging
+        Log.charge.notice("start: charging session=\(sessionID) device=\(connectionID)")
+        startLiveActivity(sessionID: sessionID, connectionID: connectionID, startedAt: session.startedAt)
+        connect(sessionID: sessionID)
+        startValidityChecks(sessionID: sessionID)
+        return true
     }
 
     func stop() async {

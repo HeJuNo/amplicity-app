@@ -41,6 +41,23 @@ struct Profile: Decodable {
         return parts.isEmpty ? (userName ?? "Konto") : parts.joined(separator: " ")
     }
 
+    /// /charge/create rejects an empty or invalid alternativeEmail. Fall back
+    /// to the account email when the invoice email is missing or malformed.
+    var chargeEmail: String {
+        let candidates = [alternativeEmail, userName].compactMap { value -> String? in
+            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        for candidate in candidates {
+            let valid = candidate.range(
+                of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#,
+                options: .regularExpression
+            ) != nil
+            if valid { return candidate }
+        }
+        return ""
+    }
+
     func makeCreateRequest(
         nonce: String,
         deviceID: String,
@@ -63,7 +80,7 @@ struct Profile: Decodable {
             city: city ?? "",
             country: country ?? "",
             language: language ?? "de",
-            alternativeEmail: alternativeEmail ?? "",
+            alternativeEmail: chargeEmail,
             promoCode: promoCode
         )
     }

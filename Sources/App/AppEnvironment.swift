@@ -21,6 +21,23 @@ final class AppEnvironment {
         }
         #if DEBUG
         let authorizationTest = ProcessInfo.processInfo.arguments.contains("-chargeAuthorizationOnly")
+        if let raw = ProcessInfo.processInfo.arguments
+            .first(where: { $0.hasPrefix("-recoverCharge=") }) {
+            let value = raw.replacingOccurrences(of: "-recoverCharge=", with: "")
+            let parts = value.split(separator: "|").map(String.init)
+            if parts.count == 4, let units = Double(parts[2]) {
+                PendingAuthorizationStore().save(PendingAuthorization(
+                    intentID: parts[0],
+                    connectionID: parts[1].uppercased(),
+                    units: units,
+                    unitType: parts[3],
+                    userName: ""
+                ))
+                Log.charge.notice("recovery pending authorization seeded pi=\(parts[0])")
+            } else {
+                Log.charge.error("invalid -recoverCharge argument")
+            }
+        }
         #else
         let authorizationTest = false
         #endif
