@@ -41,10 +41,15 @@ enum StatusDescription {
         ["COMPLETED", "CANCELLED", "EXPIRED", "REJECTED", "FAULTED"].contains(status ?? "")
     }
 
-    /// A missing status means the live value is unknown; let the backend decide.
+    /// Transient states such as PREPARING can still accept a start; the backend
+    /// validates the final state, so only clearly blocking states disable it.
     static func isAvailable(_ status: String?) -> Bool {
         guard let status else { return true }
-        return status == "AVAILABLE"
+        let blocked = [
+            "CHARGING", "FAULTED", "UNAVAILABLE", "OCCUPIED", "RESERVED",
+            "SUSPENDED_EV", "SUSPENDED_EVSE", "SUSPENDED", "AUTHORIZED",
+        ]
+        return !blocked.contains(status)
     }
 }
 

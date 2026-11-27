@@ -26,6 +26,8 @@ struct ChargeScreen: View {
                     chargingView
                 case .finished:
                     finishedView
+                case let .authorizedForTest(intentID):
+                    authorizedTestView(intentID)
                 case let .failed(message):
                     failedView(message)
                 }
@@ -37,10 +39,19 @@ struct ChargeScreen: View {
                     Button("Schließen") { close() }
                         .disabled(charge.phase == .paying || charge.phase == .starting)
                 }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Task { await charge.load(deviceID: deviceID) }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .accessibilityLabel("Status aktualisieren")
+                    .disabled(!canRefresh)
+                }
             }
             .task { await setup() }
             .onDisappear {
-                if charge.phase == .finished {
+                if shouldResetOnClose {
                     charge.reset()
                 }
             }
@@ -74,6 +85,18 @@ struct ChargeScreen: View {
             VStack(alignment: .leading, spacing: 18) {
                 if let device = charge.device {
                     deviceHeader(device)
+
+                    if charge.isAuthorizationTest {
+                        Label(
+                            "Testmodus: Die Karte wird echt autorisiert, aber es wird kein Ladevorgang gestartet.",
+                            systemImage: "testtube.2"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    }
 
                     if let status = charge.connectorStatus, !charge.isConnectorAvailable {
                         Label(
@@ -262,6 +285,9 @@ struct ChargeScreen: View {
         if !charge.isConnectorAvailable {
             return "Ladepunkt nicht verfügbar"
         }
+        if charge.isAuthorizationTest {
+            return "Zahlung autorisieren (Test)"
+        }
         if preauthorize, device.preauthorizeAmount != nil {
             return "Laden starten · ca. \(Format.currency(device.preauthorizationTotal, code: device.operatingCurrency ?? "EUR"))"
         }
@@ -362,6 +388,39 @@ struct ChargeScreen: View {
         }
     }
 
+    private func authorizedTestView(_ intentID: String) -> some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: "checkmark.seal.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.green)
+            Text("Zahlung autorisiert")
+                .font(.title3.bold())
+            Text("Testmodus: Es wurde kein Ladevorgang gestartet.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Text(intentID)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .padding(8)
+                .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
+            Text("Die Vorautorisierung bleibt bestehen, bis sie bei Stripe/Amplicity freigegeben wird oder abläuft.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Spacer()
+            Button("Fertig") {
+                charge.reset()
+                dismiss()
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.horizontal, 24)
+        }
+        .padding(24)
+    }
+
     private func failedView(_ message: String) -> some View {
         VStack(spacing: 14) {
             Spacer()
@@ -396,8 +455,23 @@ struct ChargeScreen: View {
         await charge.load(deviceID: deviceID)
     }
 
+    private var canRefresh: Bool {
+        switch charge.phase {
+        case .ready, .failed(_):
+            true
+        default:
+            false
+        }
+    }
+
+    private var shouldResetOnClose: Bool {
+        if case .finished = charge.phase { return true }
+        if case .authorizedForTest(_) = charge.phase { return true }
+        return false
+    }
+
     private func close() {
-        if charge.phase == .finished {
+        if shouldResetOnClose {
             charge.reset()
         }
         dismiss()

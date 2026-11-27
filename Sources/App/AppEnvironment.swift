@@ -19,6 +19,19 @@ final class AppEnvironment {
         self.map = MapModel { request in
             try await api.mapDevices(request)
         }
-        self.charge = ChargeStore(api: api, auth: auth, active: active)
+        #if DEBUG
+        let authorizationTest = ProcessInfo.processInfo.arguments.contains("-chargeAuthorizationOnly")
+        #else
+        let authorizationTest = false
+        #endif
+        self.charge = ChargeStore(
+            api: api,
+            auth: auth,
+            active: active,
+            authorizationTest: authorizationTest
+        )
+        if authorizationTest {
+            Log.charge.notice("authorization-only test mode active")
+        }
     }
 }

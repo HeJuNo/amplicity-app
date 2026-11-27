@@ -11,12 +11,15 @@ final class ChargeStore {
         case starting
         case charging
         case finished
+        case authorizedForTest(String)
         case failed(String)
     }
 
     private let api: APIClient
     private let auth: AuthStore
     private let active: ActiveSessionStore
+    /// Debug-only: authorize the card, then stop before /charge/create.
+    let isAuthorizationTest: Bool
 
     private var stomp: StompClient?
     private var validityTask: Task<Void, Never>?
@@ -33,10 +36,16 @@ final class ChargeStore {
     private(set) var isStopping = false
     private(set) var activeSession: ActiveSession?
 
-    init(api: APIClient, auth: AuthStore, active: ActiveSessionStore) {
+    init(
+        api: APIClient,
+        auth: AuthStore,
+        active: ActiveSessionStore,
+        authorizationTest: Bool = false
+    ) {
         self.api = api
         self.auth = auth
         self.active = active
+        self.isAuthorizationTest = authorizationTest
     }
 
     var isLoading: Bool {
@@ -182,6 +191,14 @@ final class ChargeStore {
             )
             paymentDone = true
             Log.charge.notice("start: payment completed pi=\(intentID)")
+
+            if isAuthorizationTest {
+                Log.charge.notice(
+                    "test mode: payment authorized pi=\(intentID); skipping /charge/create"
+                )
+                phase = .authorizedForTest(intentID)
+                return
+            }
 
             phase = .starting
 

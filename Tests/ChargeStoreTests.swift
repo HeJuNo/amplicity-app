@@ -140,11 +140,14 @@ final class ChargeStoreTests: XCTestCase {
         )
     }
 
-    func testStatusDescriptionOnlyAllowsAvailableConnectors() {
+    func testStatusDescriptionAllowsTransientPreparingButBlocksOccupied() {
         XCTAssertTrue(StatusDescription.isAvailable("AVAILABLE"))
+        XCTAssertTrue(StatusDescription.isAvailable("PREPARING"))
         XCTAssertTrue(StatusDescription.isAvailable(nil))
         XCTAssertFalse(StatusDescription.isAvailable("CHARGING"))
+        XCTAssertFalse(StatusDescription.isAvailable("AUTHORIZED"))
         XCTAssertFalse(StatusDescription.isAvailable("SUSPENDED_EV"))
+        XCTAssertFalse(StatusDescription.isAvailable("UNAVAILABLE"))
         XCTAssertFalse(StatusDescription.isAvailable("FAULTED"))
     }
 }
