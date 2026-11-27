@@ -7,6 +7,10 @@ final class QRCodeParserTests: XCTestCase {
         XCTAssertEqual(QRCodeParser.deviceID(from: "https://app.amplicity.eu/charge/ATGU11-2"), "ATGU11-2")
     }
 
+    func testAcceptsScannedLowercaseChargeURL() {
+        XCTAssertEqual(QRCodeParser.deviceID(from: "https://app.amplicity.eu/charge/atgu3-1"), "ATGU3-1")
+    }
+
     func testNormalizesCaseAndQuery() {
         XCTAssertEqual(
             QRCodeParser.deviceID(from: "https://app.amplicity.eu/charge/atgu11-2?session=x"),

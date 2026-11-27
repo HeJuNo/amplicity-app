@@ -40,6 +40,12 @@ enum StatusDescription {
     static func isTerminal(_ status: String?) -> Bool {
         ["COMPLETED", "CANCELLED", "EXPIRED", "REJECTED", "FAULTED"].contains(status ?? "")
     }
+
+    /// A missing status means the live value is unknown; let the backend decide.
+    static func isAvailable(_ status: String?) -> Bool {
+        guard let status else { return true }
+        return status == "AVAILABLE"
+    }
 }
 
 struct StatusBadge: View {

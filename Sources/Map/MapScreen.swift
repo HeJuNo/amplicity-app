@@ -83,6 +83,7 @@ struct MapScreen: View {
             }
             .task {
                 if ProcessInfo.processInfo.arguments.contains("-uiTestDisableLocation") {
+                    Log.map.info("map: UI test location disabled")
                     if env.map.devices.isEmpty {
                         await env.map.load(region: Self.austria)
                     }
@@ -96,6 +97,7 @@ struct MapScreen: View {
                 if let coordinate = locationProvider.coordinate {
                     centerOnUser(coordinate)
                 } else if env.map.devices.isEmpty {
+                    Log.map.info("map: no user location, loading Austria fallback")
                     await env.map.load(region: Self.austria)
                 }
             }
@@ -126,6 +128,7 @@ struct MapScreen: View {
             .fullScreenCover(isPresented: $showScanner) {
                 ScannerScreen(
                     onFound: { id in
+                        Log.scanner.info("scanner found \(id)")
                         showScanner = false
                         chargeTarget = ChargeTarget(id: id)
                     },
@@ -146,6 +149,7 @@ struct MapScreen: View {
     private func centerOnUser(_ coordinate: CLLocationCoordinate2D) {
         guard !didCenterOnUser else { return }
         didCenterOnUser = true
+        Log.map.info("map: centering on user, radius=\(defaultRadiusKM) km")
         let region = regionAroundUser(coordinate)
         position = .region(region)
         Task { await env.map.load(region: region) }

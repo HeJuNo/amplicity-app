@@ -16,15 +16,32 @@ final class ActiveSessionStore {
 
     var current: ActiveSession? {
         guard let data = defaults.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(ActiveSession.self, from: data)
+        do {
+            return try JSONDecoder().decode(ActiveSession.self, from: data)
+        } catch {
+            Log.session.error("stored active session cannot be decoded: \(Log.describe(error))")
+            return nil
+        }
     }
 
     func save(_ session: ActiveSession) {
-        guard let data = try? JSONEncoder().encode(session) else { return }
-        defaults.set(data, forKey: key)
+        do {
+            let data = try JSONEncoder().encode(session)
+            defaults.set(data, forKey: key)
+            Log.session.info(
+                "store active session=\(session.sessionID) device=\(session.connectionID)"
+            )
+        } catch {
+            Log.session.error("saving active session failed: \(Log.describe(error))")
+        }
     }
 
     func clear() {
+        if let session = current {
+            Log.session.info(
+                "clear active session=\(session.sessionID) device=\(session.connectionID)"
+            )
+        }
         defaults.removeObject(forKey: key)
     }
 }

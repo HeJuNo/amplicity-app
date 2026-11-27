@@ -168,12 +168,14 @@ struct InvoicesScreen: View {
     private func shareSelected() async {
         let chosen = items.filter { selected.contains($0.id) }
         guard !chosen.isEmpty else { return }
+        Log.share.info("invoice share: invoices=\(chosen.map(\.id))")
 
         isPreparingShare = true
         defer { isPreparingShare = false }
 
         do {
             let package = try await InvoiceShareBuilder.build(invoices: chosen, api: env.api)
+            Log.share.info("invoice share: files=\(package.fileURLs.count)")
             let presented = SharePresenter.present(
                 items: package.fileURLs,
                 subject: package.subject
@@ -185,15 +187,18 @@ struct InvoicesScreen: View {
                 isSelecting = false
                 selected.removeAll()
             } else {
+                Log.share.error("invoice share: share sheet could not be presented")
                 try? FileManager.default.removeItem(at: package.directory)
                 shareError = "Die Teilen-Ansicht konnte nicht geöffnet werden."
             }
         } catch {
+            Log.share.error("invoice share failed: \(Log.describe(error))")
             shareError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 
     private func load(page requestedPage: Int) async {
+        Log.share.info("invoices load: page=\(requestedPage)")
         isLoading = true
         defer { isLoading = false }
         do {
@@ -206,7 +211,11 @@ struct InvoicesScreen: View {
             page = response.pageNumber
             totalPages = response.totalPages
             errorMessage = nil
+            Log.share.info(
+                "invoices loaded: page=\(page)/\(totalPages) items=\(items.count)"
+            )
         } catch {
+            Log.share.error("invoices load failed: \(Log.describe(error))")
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }

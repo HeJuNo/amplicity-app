@@ -90,7 +90,7 @@ struct DeviceSheet: View {
                                         start(connectorID: connector.connectorId)
                                     }
                                     .buttonStyle(.bordered)
-                                    .disabled(connector.status == "CHARGING" || connector.status == "FAULTED")
+                                    .disabled(!StatusDescription.isAvailable(connector.status))
                                 }
                             }
                         } else {
@@ -109,6 +109,7 @@ struct DeviceSheet: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+                    .disabled(!canStartDefaultConnector)
                 }
             }
             .navigationTitle(deviceTitle)
@@ -128,19 +129,36 @@ struct DeviceSheet: View {
         return name.isEmpty ? device.deviceId : name
     }
 
+    /// The bare device id starts connector 1; without connector data, let the backend decide.
+    private var canStartDefaultConnector: Bool {
+        guard let connector = details?.connectors?.first(where: { $0.connectorId == 1 }) else {
+            return true
+        }
+        return StatusDescription.isAvailable(connector.status)
+    }
+
     private func start(connectorID: Int?) {
         let fullID = connectorID.map { "\(device.deviceId)-\($0)" } ?? device.deviceId
+        Log.map.info("device sheet: start \(fullID)")
         onCharge(fullID)
         dismiss()
     }
 
     private func load() async {
+        Log.map.info("device sheet: load details for \(device.deviceId)")
         isLoading = true
         errorMessage = nil
         defer { isLoading = false }
         do {
-            details = try await env.api.deviceMapDetails(id: device.deviceId)
+            let details = try await env.api.deviceMapDetails(id: device.deviceId)
+            self.details = details
+            let connectors = details.connectors ?? []
+            Log.map.info(
+                "device sheet: \(connectors.count) connectors " +
+                connectors.map { "\($0.connectorId)=\($0.status ?? "-")" }.joined(separator: ",")
+            )
         } catch {
+            Log.map.error("device sheet: details failed for \(device.deviceId): \(Log.describe(error))")
             errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }

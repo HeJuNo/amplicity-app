@@ -57,12 +57,18 @@ final class APIClient {
     }
 
     private func perform(path: String, method: String, query: [URLQueryItem], body: Data?) async throws -> Data {
+        let started = Date()
+        let queryKeys = query.map(\.name).joined(separator: ",")
+        Log.api.debug("\(method) \(path)" + (queryKeys.isEmpty ? "" : " [\(queryKeys)]"))
+
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else {
+            Log.api.error("\(method) \(path): invalid API URL")
             throw APIError.network("Ungültige API-Adresse")
         }
         components.path = path
         components.queryItems = query.isEmpty ? nil : query
         guard let url = components.url else {
+            Log.api.error("\(method) \(path): invalid request URL")
             throw APIError.network("Ungültige Anfrage")
         }
 
@@ -82,22 +88,33 @@ final class APIClient {
         do {
             (data, response) = try await session.data(for: request)
         } catch {
+            Log.api.error("\(method) \(path): network error: \(error.localizedDescription)")
             throw APIError.network(error.localizedDescription)
         }
 
         guard let http = response as? HTTPURLResponse else {
+            Log.api.error("\(method) \(path): no HTTP response")
             throw APIError.network("Keine Antwort vom Server")
         }
 
+        let milliseconds = Int(Date().timeIntervalSince(started) * 1_000)
+        Log.api.info("\(method) \(path) -> \(http.statusCode) (\(milliseconds) ms)")
+
         guard (200..<300).contains(http.statusCode) else {
             let errorBody = try? decoder.decode(APIErrorBody.self, from: data)
+            let message = errorBody?.message ?? "Serverfehler (\(http.statusCode))"
+            let fields = errorBody?.errors ?? [:]
+            Log.api.error(
+                "\(method) \(path) -> \(http.statusCode): \(Log.truncate(message)) fields=\(Log.truncate(fields.description))"
+            )
             if http.statusCode == 401 {
+                Log.api.error("\(method) \(path): 401, signing out")
                 onUnauthorized?()
             }
             throw APIError.http(
                 statusCode: http.statusCode,
-                message: errorBody?.message ?? "Serverfehler (\(http.statusCode))",
-                fields: errorBody?.errors ?? [:]
+                message: message,
+                fields: fields
             )
         }
 
@@ -108,6 +125,7 @@ final class APIClient {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
+            Log.api.error("decode \(String(describing: T.self)) failed: \(Log.describe(error))")
             throw APIError.decoding(error.localizedDescription)
         }
     }

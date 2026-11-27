@@ -33,6 +33,11 @@ final class LoginFlowUITests: XCTestCase {
             app.buttons["login.submit"].tap()
         }
 
+        let notNow = app.buttons["Not Now"]
+        if notNow.waitForExistence(timeout: 3) {
+            notNow.tap()
+        }
+
         XCTAssertTrue(app.tabBars.buttons["Karte"].waitForExistence(timeout: 20))
         return app
     }
@@ -122,6 +127,9 @@ final class LoginFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(
             NSPredicate(format: "label CONTAINS 'Umkreis um den aktuellen Standort'")
         ).firstMatch.exists)
+
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["settings.shareLog"].waitForExistence(timeout: 5))
 
         app.buttons["Fertig"].firstMatch.tap()
     }

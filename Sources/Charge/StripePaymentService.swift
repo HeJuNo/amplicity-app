@@ -24,43 +24,23 @@ enum StripeError: LocalizedError {
 enum StripePaymentService {
     static func configure() {
         StripeAPI.defaultPublishableKey = Config.stripePublishableKey
+        let mode = Config.stripePublishableKey.hasPrefix("pk_live_") ? "live" : "test"
+        Log.stripe.info("configure: Stripe publishable key mode=\(mode)")
     }
 
     static func paymentIntentID(fromClientSecret secret: String) -> String? {
-        guard secret.hasPrefix("pi_"), let range = secret.range(of: "_secret_") else { return nil }
+        guard secret.hasPrefix("pi_"), let range = secret.range(of: "_secret_") else {
+            Log.stripe.error("invalid PaymentIntent client secret format")
+            return nil
+        }
         return String(secret[..<range.lowerBound])
     }
 
-    static func confirmSavedCard(clientSecret: String, paymentMethodID: String) async throws -> String {
-        guard let viewController = topViewController() else { throw StripeError.noViewController }
-        guard let intentID = paymentIntentID(fromClientSecret: clientSecret) else {
-            throw StripeError.failed("Ungültiger Zahlungsauftrag")
-        }
-
-        let params = STPPaymentIntentConfirmParams(clientSecret: clientSecret)
-        params.paymentMethodId = paymentMethodID
-        params.returnURL = Config.stripeReturnURL
-
-        let context = AuthenticationContext(viewController)
-        let (status, _, error) = await STPPaymentHandler.shared().confirmPaymentIntent(
-            params: params,
-            authenticationContext: context
-        )
-
-        switch status {
-        case .succeeded:
-            return intentID
-        case .canceled:
-            throw StripeError.canceled
-        case .failed:
-            throw StripeError.failed(error?.localizedDescription ?? "Zahlung fehlgeschlagen")
-        @unknown default:
-            throw StripeError.failed("Unbekannter Zahlungsstatus")
-        }
-    }
-
     static func presentPaymentSheet(clientSecret: String) async throws -> String {
-        guard let viewController = topViewController() else { throw StripeError.noViewController }
+        guard let viewController = topViewController() else {
+            Log.stripe.error("payment sheet: no presenting view controller")
+            throw StripeError.noViewController
+        }
         guard let intentID = paymentIntentID(fromClientSecret: clientSecret) else {
             throw StripeError.failed("Ungültiger Zahlungsauftrag")
         }
@@ -70,17 +50,44 @@ enum StripePaymentService {
         configuration.returnURL = Config.stripeReturnURL
         configuration.allowsDelayedPaymentMethods = false
 
+        Log.stripe.info(
+            "payment sheet: presenting pi=\(intentID) return=\(Config.stripeReturnURL)"
+        )
         let sheet = PaymentSheet(paymentIntentClientSecret: clientSecret, configuration: configuration)
         let result = await sheet.present(from: viewController)
 
         switch result {
         case .completed:
+            Log.stripe.notice("payment sheet completed pi=\(intentID)")
             return intentID
         case .canceled:
+            Log.stripe.info("payment sheet canceled pi=\(intentID)")
             throw StripeError.canceled
         case let .failed(error):
+            Log.stripe.error(
+                "payment sheet failed pi=\(intentID): \(Log.describe(error))"
+            )
+            // The sheet can fail because the intent was already authorized by
+            // an earlier attempt; continue with that intent instead of failing.
+            if let retrieved = try? await STPAPIClient.shared.retrievePaymentIntent(
+                withClientSecret: clientSecret
+            ) {
+                Log.stripe.info(
+                    "payment sheet: retrieved intent status=\(String(describing: retrieved.status))"
+                )
+                if isAuthorized(retrieved.status) {
+                    Log.stripe.notice(
+                        "payment sheet: intent already authorized, continuing pi=\(intentID)"
+                    )
+                    return intentID
+                }
+            }
             throw StripeError.failed(error.localizedDescription)
         }
+    }
+
+    static func isAuthorized(_ status: STPPaymentIntentStatus) -> Bool {
+        status == .requiresCapture || status == .succeeded
     }
 
     private static func topViewController() -> UIViewController? {
@@ -94,19 +101,5 @@ enum StripePaymentService {
             top = presented
         }
         return top
-    }
-}
-
-@MainActor
-private final class AuthenticationContext: NSObject, STPAuthenticationContext {
-    private let viewController: UIViewController
-
-    init(_ viewController: UIViewController) {
-        self.viewController = viewController
-        super.init()
-    }
-
-    func authenticationPresentingViewController() -> UIViewController {
-        viewController
     }
 }

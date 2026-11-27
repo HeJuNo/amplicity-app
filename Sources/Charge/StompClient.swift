@@ -23,7 +23,11 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     func connect() {
-        guard !isActive else { return }
+        guard !isActive else {
+            Log.charge.debug("websocket: connect ignored, already active")
+            return
+        }
+        Log.charge.info("websocket: open \(url.host ?? "-")\(url.path)")
         isActive = true
         open()
     }
@@ -31,12 +35,14 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     func subscribe(id: String, destination: String) {
         subscriptions.removeAll { $0.id == id }
         subscriptions.append((id, destination))
+        Log.charge.debug("websocket: subscribe id=\(id) destination=\(destination) connected=\(isConnected)")
         if isConnected {
             sendSubscribe(id: id, destination: destination)
         }
     }
 
     func disconnect() {
+        Log.charge.debug("websocket: disconnect")
         isActive = false
         isConnected = false
         receiveTask?.cancel()
@@ -59,6 +65,7 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func open() {
+        Log.charge.debug("websocket: opening connection")
         reconnectTask?.cancel()
         session?.invalidateAndCancel()
 
@@ -90,6 +97,7 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
                         break
                     }
                 } catch {
+                    Log.charge.error("websocket: receive failed: \(Log.describe(error))")
                     return
                 }
             }
@@ -101,18 +109,21 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
         while let frame = parser.next() {
             if frame.command == "CONNECTED" {
                 isConnected = true
+                Log.charge.info("websocket: STOMP connected, subscriptions=\(subscriptions.count)")
                 startHeartbeat()
                 onConnected?()
                 for subscription in subscriptions {
                     sendSubscribe(id: subscription.id, destination: subscription.destination)
                 }
             } else {
+                Log.charge.debug("websocket: frame \(frame.command)")
                 onFrame?(frame)
             }
         }
     }
 
     private func sendSubscribe(id: String, destination: String) {
+        Log.charge.debug("websocket: sending SUBSCRIBE id=\(id) destination=\(destination)")
         send("SUBSCRIBE\nid:\(id)\ndestination:\(destination)\n\n\0")
     }
 
@@ -121,7 +132,11 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func send(_ text: String) {
-        task?.send(.string(text)) { _ in }
+        task?.send(.string(text)) { error in
+            if let error {
+                Log.charge.error("websocket: send failed: \(Log.describe(error))")
+            }
+        }
     }
 
     private func startHeartbeat() {
@@ -137,6 +152,7 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
 
     private func scheduleReconnect() {
         guard isActive, reconnectTask == nil else { return }
+        Log.charge.info("websocket: reconnecting in 5s")
         reconnectTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled, let self, self.isActive else { return }
@@ -146,6 +162,7 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func handleClose() {
+        Log.charge.info("websocket: closed, active=\(isActive)")
         isConnected = false
         heartbeatTask?.cancel()
         onDisconnected?()
@@ -157,9 +174,10 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
     nonisolated func urlSession(
         _ session: URLSession,
         webSocketTask: URLSessionWebSocketTask,
-        didOpenWithProtocol protocol: String?
+        didOpenWithProtocol protocolName: String?
     ) {
         Task { @MainActor in
+            Log.charge.info("websocket: transport open, protocol=\(protocolName ?? "-")")
             self.sendConnect()
         }
     }
@@ -171,6 +189,7 @@ final class StompClient: NSObject, URLSessionWebSocketDelegate {
         reason: Data?
     ) {
         Task { @MainActor in
+            Log.charge.info("websocket: transport closed code=\(closeCode.rawValue)")
             self.handleClose()
         }
     }

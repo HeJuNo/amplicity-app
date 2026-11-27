@@ -13,7 +13,10 @@ nonisolated final class LiveActivityManager: Sendable {
         startedAt: Date,
         state: ChargeActivityAttributes.ContentState
     ) async {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            Log.liveActivity.info("start skipped: Live Activities disabled")
+            return
+        }
 
         let content = ActivityContent(
             state: state,
@@ -22,11 +25,13 @@ nonisolated final class LiveActivityManager: Sendable {
 
         if let existing = Activity<ChargeActivityAttributes>.activities
             .first(where: { $0.attributes.sessionID == sessionID }) {
+            Log.liveActivity.debug("update existing activity for session=\(sessionID)")
             await existing.update(content)
             return
         }
 
         for activity in Activity<ChargeActivityAttributes>.activities {
+            Log.liveActivity.debug("end previous activity \(activity.attributes.sessionID)")
             await activity.end(nil, dismissalPolicy: .immediate)
         }
 
@@ -37,25 +42,40 @@ nonisolated final class LiveActivityManager: Sendable {
             startedAt: startedAt
         )
 
-        _ = try? Activity.request(
-            attributes: attributes,
-            content: content,
-            pushType: nil
-        )
+        do {
+            _ = try Activity.request(
+                attributes: attributes,
+                content: content,
+                pushType: nil
+            )
+            Log.liveActivity.notice("started activity for session=\(sessionID)")
+        } catch {
+            Log.liveActivity.error("starting activity failed: \(Log.describe(error))")
+        }
     }
 
     func update(state: ChargeActivityAttributes.ContentState) async {
+        let activities = Activity<ChargeActivityAttributes>.activities
+        guard !activities.isEmpty else {
+            Log.liveActivity.debug("update skipped: no activity")
+            return
+        }
         let content = ActivityContent(
             state: state,
             staleDate: Date().addingTimeInterval(15 * 60)
         )
-        for activity in Activity<ChargeActivityAttributes>.activities {
+        Log.liveActivity.debug(
+            "update \(activities.count) activity(ies) status=\(state.status) percent=\(state.progressPercent ?? -1)"
+        )
+        for activity in activities {
             await activity.update(content)
         }
     }
 
     func end(state: ChargeActivityAttributes.ContentState) async {
-        for activity in Activity<ChargeActivityAttributes>.activities {
+        let activities = Activity<ChargeActivityAttributes>.activities
+        Log.liveActivity.info("end \(activities.count) activity(ies) status=\(state.status)")
+        for activity in activities {
             await activity.end(
                 ActivityContent(state: state, staleDate: nil),
                 dismissalPolicy: .immediate

@@ -27,6 +27,9 @@ struct ScannerScreen: View {
             }
             .navigationTitle("QR-Code scannen")
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear {
+                Log.scanner.info("scanner: cameraAvailable=\(isCameraAvailable)")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Abbrechen", action: onCancel)
@@ -70,8 +73,10 @@ struct ScannerScreen: View {
 
             Button("Laden") {
                 if let id = QRCodeParser.deviceID(from: manualID) {
+                    Log.scanner.info("scanner: manual id=\(id)")
                     onFound(id)
                 } else {
+                    Log.scanner.error("scanner: invalid manual id=\(Log.truncate(manualID, limit: 160))")
                     errorMessage = "Diese Geräte-ID ist ungültig."
                 }
             }
@@ -130,10 +135,18 @@ private struct ScannerRepresentable: UIViewControllerRepresentable {
         private func handle(_ items: [RecognizedItem]) {
             guard !handled else { return }
             for item in items {
-                guard case let .barcode(barcode) = item,
-                      let payload = barcode.payloadStringValue,
-                      let id = QRCodeParser.deviceID(from: payload)
-                else { continue }
+                guard case let .barcode(barcode) = item else { continue }
+                guard let payload = barcode.payloadStringValue else {
+                    Log.scanner.error("scanner: barcode has no payload")
+                    continue
+                }
+                guard let id = QRCodeParser.deviceID(from: payload) else {
+                    Log.scanner.error(
+                        "scanner: invalid payload \(Log.truncate(payload, limit: 200))"
+                    )
+                    continue
+                }
+                Log.scanner.info("scanner: scanned id=\(id)")
                 handled = true
                 onFound(id)
                 return

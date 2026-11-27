@@ -15,6 +15,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func requestCurrentLocation() {
+        Log.map.info("location requested, authorization=\(manager.authorizationStatus.rawValue)")
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
@@ -28,6 +29,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
+            Log.map.info("location authorization changed=\(status.rawValue)")
             self.handleAuthorization(status)
         }
     }
@@ -37,9 +39,11 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         didUpdateLocations locations: [CLLocation]
     ) {
         let coordinate = locations.last?.coordinate
+        let accuracy = locations.last?.horizontalAccuracy
         Task { @MainActor in
             if let coordinate {
                 self.coordinate = coordinate
+                Log.map.info("location updated, accuracy=\(accuracy ?? -1)")
             }
             self.isResolved = true
         }
@@ -47,6 +51,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
+            Log.map.error("location failed: \(Log.describe(error))")
             self.isResolved = true
         }
     }

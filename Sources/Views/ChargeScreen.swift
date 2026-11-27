@@ -75,6 +75,18 @@ struct ChargeScreen: View {
                 if let device = charge.device {
                     deviceHeader(device)
 
+                    if let status = charge.connectorStatus, !charge.isConnectorAvailable {
+                        Label(
+                            "Dieser Ladepunkt ist derzeit nicht verfügbar (\(StatusDescription.label(status))).",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+                    }
+
                     priceCard(device)
 
                     paymentCard(device)
@@ -104,14 +116,9 @@ struct ChargeScreen: View {
                         .padding(.vertical, 14)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!acceptedTerms || charge.isLoading)
+                    .disabled(!acceptedTerms || charge.isLoading || !charge.isConnectorAvailable)
                     .accessibilityIdentifier("charge.start")
 
-                    if let notice = charge.paymentNotice {
-                        Text(notice)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
                     if let error = charge.errorMessage {
                         Text(error)
                             .font(.footnote)
@@ -147,7 +154,7 @@ struct ChargeScreen: View {
                 Text(device.deviceName ?? device.deviceId)
                     .font(.title3.bold())
                 Spacer()
-                StatusBadge(status: device.deviceStatus)
+                StatusBadge(status: charge.connectorStatus ?? device.deviceStatus)
             }
             if let address = device.deviceAddress, !address.isEmpty {
                 Text(address)
@@ -194,30 +201,27 @@ struct ChargeScreen: View {
             Text("Zahlung")
                 .font(.headline)
 
-            if charge.cards.isEmpty {
+            if !charge.cards.isEmpty {
+                ForEach(charge.cards) { card in
+                    HStack {
+                        Image(systemName: "creditcard")
+                            .foregroundStyle(.secondary)
+                        Text(card.displayName)
+                        Spacer()
+                        if let month = card.expMonth, let year = card.expYear {
+                            Text(String(format: "%02d/%02d", month, year % 100))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                Text("Hinterlegte Karten können für Ladungen derzeit nicht direkt verwendet werden. Die Zahlung erfolgt über Stripe.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
                 Text("Du zahlst beim Start mit einer Karte über Stripe.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-            } else {
-                ForEach(charge.cards) { card in
-                    Button {
-                        charge.selectedCardID = card.id
-                    } label: {
-                        HStack {
-                            Image(systemName: card.id == charge.selectedCardID ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(card.id == charge.selectedCardID ? Color.accentColor : .secondary)
-                            Text(card.displayName)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            if let month = card.expMonth, let year = card.expYear {
-                                Text(String(format: "%02d/%02d", month, year % 100))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
             }
 
             if device.preauthorizeAmount != nil {
@@ -255,6 +259,9 @@ struct ChargeScreen: View {
     }
 
     private func startButtonTitle(_ device: DeviceInfo) -> String {
+        if !charge.isConnectorAvailable {
+            return "Ladepunkt nicht verfügbar"
+        }
         if preauthorize, device.preauthorizeAmount != nil {
             return "Laden starten · ca. \(Format.currency(device.preauthorizationTotal, code: device.operatingCurrency ?? "EUR"))"
         }
