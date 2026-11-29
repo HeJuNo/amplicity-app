@@ -94,37 +94,59 @@ struct SessionsScreen: View {
 
 private struct SessionRow: View {
     let session: ChargeSession
+    @ScaledMetric(relativeTo: .body) private var amountColumnWidth: CGFloat = 130
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(session.deviceId + (session.connectorId.map { " · Stecker \($0)" } ?? ""))
                     .font(.subheadline.weight(.semibold))
-                Spacer()
-                StatusBadge(status: session.lastStatus)
-            }
+                    .lineLimit(1)
 
-            if let start = session.chargeStartDate {
-                Text(Format.dateTime(start))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 16) {
-                if let energy = session.consumptionValue {
-                    metric(icon: "bolt", text: Format.energyKWh(energy))
-                }
                 if let start = session.chargeStartDate {
-                    metric(icon: "clock", text: Format.duration(from: start, to: session.chargeEndDate))
+                    Text(Format.dateTime(start))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 8)
-                Text(Format.currency(session.total, code: session.currency ?? "EUR"))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
+
+                HStack(spacing: 16) {
+                    if let energy = session.consumptionValue {
+                        metric(icon: "bolt", text: Format.energyKWh(energy))
+                    }
+                    if let start = session.chargeStartDate {
+                        metric(icon: "clock", text: Format.duration(from: start, to: session.chargeEndDate))
+                    }
+                }
+                .foregroundStyle(.secondary)
             }
-            .foregroundStyle(.secondary)
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                StatusBadge(status: session.lastStatus)
+                amount
+            }
+            .frame(width: amountColumnWidth, alignment: .trailing)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
+    }
+
+    private var amount: some View {
+        ViewThatFits(in: .horizontal) {
+            amountText(.largeTitle)
+            amountText(.title)
+            amountText(.title2)
+            amountText(.title3)
+            amountText(.headline)
+        }
+    }
+
+    private func amountText(_ font: Font) -> some View {
+        Text(Format.currency(session.total, code: session.currency ?? "EUR"))
+            .font(font.weight(.semibold))
+            .monospacedDigit()
+            .lineLimit(1)
     }
 
     private func metric(icon: String, text: String) -> some View {

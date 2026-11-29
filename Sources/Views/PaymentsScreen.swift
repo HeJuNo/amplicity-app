@@ -1,13 +1,12 @@
 import SwiftUI
 
-struct InvoicesScreen: View {
+struct PaymentsScreen: View {
     @Environment(AppEnvironment.self) private var env
     @State private var items: [Invoice] = []
     @State private var page = 0
     @State private var totalPages = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
-
     @State private var isSelecting = false
     @State private var selected: Set<Int> = []
     @State private var isPreparingShare = false
@@ -29,9 +28,9 @@ struct InvoicesScreen: View {
 
                 if items.isEmpty && !isLoading && errorMessage == nil {
                     ContentUnavailableView(
-                        "Noch keine Rechnungen",
-                        systemImage: "doc.text",
-                        description: Text("Abrechnungen erscheinen hier, sobald sie erstellt wurden.")
+                        "Noch keine Zahlungen",
+                        systemImage: "creditcard",
+                        description: Text("Bezahlte und offene Ladevorgänge erscheinen hier.")
                     )
                 } else {
                     ForEach(items) { invoice in
@@ -40,24 +39,24 @@ struct InvoicesScreen: View {
                                 toggleSelection(invoice)
                             } label: {
                                 HStack(spacing: 10) {
-                                    Image(systemName: selectionIcon(for: invoice))
+                                    Image(systemName: selected.contains(invoice.id) ? "checkmark.circle.fill" : "circle")
                                         .font(.title3)
                                         .foregroundStyle(
                                             selected.contains(invoice.id) ? Color.accentColor : .secondary
                                         )
-                                    InvoiceRow(invoice: invoice)
+                                    PaymentRow(invoice: invoice)
                                 }
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityIdentifier("invoices.row")
+                            .accessibilityIdentifier("payments.row")
                         } else {
                             NavigationLink {
                                 InvoiceDetailScreen(invoice: invoice)
                             } label: {
-                                InvoiceRow(invoice: invoice)
+                                PaymentRow(invoice: invoice)
                             }
-                            .accessibilityIdentifier("invoices.row")
+                            .accessibilityIdentifier("payments.row")
                         }
                     }
 
@@ -96,7 +95,7 @@ struct InvoicesScreen: View {
                     }
                 }
             }
-            .navigationTitle("Rechnungen")
+            .navigationTitle("Zahlungen")
             .toolbar {
                 if isSelecting {
                     ToolbarItem(placement: .cancellationAction) {
@@ -114,7 +113,7 @@ struct InvoicesScreen: View {
                             )
                         }
                         .disabled(selected.isEmpty || isPreparingShare)
-                        .accessibilityIdentifier("invoices.share")
+                        .accessibilityIdentifier("payments.share")
                     }
                 } else {
                     ToolbarItem(placement: .topBarLeading) {
@@ -122,7 +121,7 @@ struct InvoicesScreen: View {
                             isSelecting = true
                         }
                         .disabled(items.isEmpty)
-                        .accessibilityIdentifier("invoices.select")
+                        .accessibilityIdentifier("payments.select")
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         AccountMenu()
@@ -139,17 +138,32 @@ struct InvoicesScreen: View {
                 get: { shareError != nil },
                 set: { if !$0 { shareError = nil } }
             )) {
-                Button("OK", role: .cancel) {
-                    shareError = nil
-                }
+                Button("OK", role: .cancel) { shareError = nil }
             } message: {
                 Text(shareError ?? "")
             }
         }
     }
 
-    private func selectionIcon(for invoice: Invoice) -> String {
-        selected.contains(invoice.id) ? "checkmark.circle.fill" : "circle"
+    private func load(page requestedPage: Int) async {
+        Log.share.info("payments load: page=\(requestedPage)")
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let response = try await env.api.invoices(page: requestedPage)
+            if requestedPage == 0 {
+                items = response.data
+            } else {
+                items.append(contentsOf: response.data)
+            }
+            page = response.pageNumber
+            totalPages = response.totalPages
+            errorMessage = nil
+            Log.share.info("payments loaded: page=\(page)/\(totalPages) items=\(items.count)")
+        } catch {
+            Log.share.error("payments load failed: \(Log.describe(error))")
+            errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
     }
 
     private func toggleSelection(_ invoice: Invoice) {
@@ -168,14 +182,14 @@ struct InvoicesScreen: View {
     private func shareSelected() async {
         let chosen = items.filter { selected.contains($0.id) }
         guard !chosen.isEmpty else { return }
-        Log.share.info("invoice share: invoices=\(chosen.map(\.id))")
+        Log.share.info("payments share: invoices=\(chosen.map(\.id))")
 
         isPreparingShare = true
         defer { isPreparingShare = false }
 
         do {
             let package = try await InvoiceShareBuilder.build(invoices: chosen, api: env.api)
-            Log.share.info("invoice share: files=\(package.fileURLs.count)")
+            Log.share.info("payments share: files=\(package.fileURLs.count)")
             let presented = SharePresenter.present(
                 items: package.fileURLs,
                 subject: package.subject
@@ -187,73 +201,74 @@ struct InvoicesScreen: View {
                 isSelecting = false
                 selected.removeAll()
             } else {
-                Log.share.error("invoice share: share sheet could not be presented")
+                Log.share.error("payments share: share sheet could not be presented")
                 try? FileManager.default.removeItem(at: package.directory)
                 shareError = "Die Teilen-Ansicht konnte nicht geöffnet werden."
             }
         } catch {
-            Log.share.error("invoice share failed: \(Log.describe(error))")
+            Log.share.error("payments share failed: \(Log.describe(error))")
             shareError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        }
-    }
-
-    private func load(page requestedPage: Int) async {
-        Log.share.info("invoices load: page=\(requestedPage)")
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            let response = try await env.api.invoices(page: requestedPage)
-            if requestedPage == 0 {
-                items = response.data
-            } else {
-                items.append(contentsOf: response.data)
-            }
-            page = response.pageNumber
-            totalPages = response.totalPages
-            errorMessage = nil
-            Log.share.info(
-                "invoices loaded: page=\(page)/\(totalPages) items=\(items.count)"
-            )
-        } catch {
-            Log.share.error("invoices load failed: \(Log.describe(error))")
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 }
 
-private struct InvoiceRow: View {
+private struct PaymentRow: View {
     let invoice: Invoice
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                Text(invoice.description ?? "Ladevorgang")
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Spacer()
-                Text(Format.currency(invoice.total, code: invoice.currency ?? "EUR"))
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-            }
 
-            HStack {
-                if let date = invoice.createDate {
+                if let date = invoice.createDate ?? invoice.sessionStartDate {
                     Text(Format.dateTime(date))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Spacer()
+
+                if let paymentID = invoice.paymentId {
+                    Text(paymentID)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 4) {
                 Text(invoice.isPaid ? "Bezahlt" : "Offen")
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(
-                        (invoice.isPaid ? Color.green : Color.orange).opacity(0.15),
-                        in: Capsule()
-                    )
-                    .foregroundStyle(invoice.isPaid ? .green : .orange)
+                    .background(statusColor.opacity(0.15), in: Capsule())
+                    .foregroundStyle(statusColor)
+
+                Text(Format.currency(invoice.total, code: invoice.currency ?? "EUR"))
+                    .font(.title3.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
+    }
+
+    private var statusColor: Color {
+        invoice.isPaid ? .green : .orange
+    }
+
+    private var title: String {
+        guard let description = invoice.description else { return "Ladevorgang" }
+        let parts = description.split(separator: " ")
+        if let index = parts.firstIndex(where: {
+            String($0).caseInsensitiveCompare("device") == .orderedSame
+        }),
+           parts.indices.contains(index + 1) {
+            return "Ladevorgang \(parts[index + 1])"
+        }
+        return "Ladevorgang"
     }
 }

@@ -42,7 +42,7 @@ final class LoginFlowUITests: XCTestCase {
         return app
     }
 
-    func testLoginShowsMapSessionsAndInvoices() throws {
+    func testLoginShowsMapAndSessions() throws {
         let app = try launchAndSignIn()
 
         app.tabBars.buttons["Karte"].firstMatch.tap()
@@ -51,10 +51,36 @@ final class LoginFlowUITests: XCTestCase {
         app.tabBars.buttons["Sitzungen"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Ladevorgänge"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+    }
 
-        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
+    func testPaymentsListShowsPayments() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Zahlungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Zahlungen"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+    }
+
+    func testPaymentsSelectionShowsShareAction() throws {
+        let app = try launchAndSignIn()
+
+        app.tabBars.buttons["Zahlungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Zahlungen"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+
+        let select = app.buttons["payments.select"]
+        XCTAssertTrue(select.waitForExistence(timeout: 10))
+        select.tap()
+
+        app.cells.element(boundBy: 0).tap()
+        app.cells.element(boundBy: 1).tap()
+
+        let share = app.buttons["payments.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertTrue(share.isEnabled)
+        XCTAssertTrue(share.label.contains("2"))
+
+        app.buttons["Abbrechen"].firstMatch.tap()
     }
 
     func testAccountInformationShowsProfileAndCards() throws {
@@ -89,27 +115,6 @@ final class LoginFlowUITests: XCTestCase {
         app.buttons["Fertig"].firstMatch.tap()
     }
 
-    func testInvoiceSelectionShowsShareAction() throws {
-        let app = try launchAndSignIn()
-
-        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
-
-        let select = app.buttons["invoices.select"]
-        XCTAssertTrue(select.waitForExistence(timeout: 10))
-        select.tap()
-
-        app.cells.element(boundBy: 0).tap()
-        app.cells.element(boundBy: 1).tap()
-
-        let share = app.buttons["invoices.share"]
-        XCTAssertTrue(share.waitForExistence(timeout: 5))
-        XCTAssertTrue(share.isEnabled)
-        XCTAssertTrue(share.label.contains("2"))
-
-        app.buttons["Abbrechen"].firstMatch.tap()
-    }
 
     func testSettingsShowsDefaultZoom() throws {
         let app = try launchAndSignIn()

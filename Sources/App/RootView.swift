@@ -31,8 +31,8 @@ struct RootView: View {
                 SessionsScreen()
                     .tabItem { Label("Sitzungen", systemImage: "bolt.horizontal") }
 
-                InvoicesScreen()
-                    .tabItem { Label("Rechnungen", systemImage: "doc.text") }
+                PaymentsScreen()
+                    .tabItem { Label("Zahlungen", systemImage: "creditcard") }
             }
 
             if env.charge.phase == .charging {

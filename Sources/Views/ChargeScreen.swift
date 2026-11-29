@@ -375,7 +375,7 @@ struct ChargeScreen: View {
                 Text(Format.kwh(kwh))
                     .foregroundStyle(.secondary)
             }
-            Text("Die Abrechnung erscheint unter Rechnungen.")
+            Text("Die Abrechnung erscheint unter Zahlungen.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Spacer()
