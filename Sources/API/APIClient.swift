@@ -107,8 +107,9 @@ final class APIClient {
             Log.api.error(
                 "\(method) \(path) -> \(http.statusCode): \(Log.truncate(message)) fields=\(Log.truncate(fields.description))"
             )
-            if http.statusCode == 401 {
-                Log.api.error("\(method) \(path): 401, signing out")
+            // A rejected login must not start another silent re-login.
+            if http.statusCode == 401, path != "/auth/token" {
+                Log.api.error("\(method) \(path): 401")
                 onUnauthorized?()
             }
             throw APIError.http(

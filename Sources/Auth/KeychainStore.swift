@@ -8,10 +8,16 @@ struct KeychainError: Error {
 struct KeychainStore {
     let service: String
     let account: String
+    let accessible: CFString
 
-    init(service: String = "eu.ladepilot.auth", account: String = "bearer") {
+    init(
+        service: String = "eu.ladepilot.auth",
+        account: String = "bearer",
+        accessible: CFString = kSecAttrAccessibleAfterFirstUnlock
+    ) {
         self.service = service
         self.account = account
+        self.accessible = accessible
     }
 
     func save(_ value: String) throws {
@@ -24,7 +30,7 @@ struct KeychainStore {
 
         var attributes = query
         attributes[kSecValueData as String] = Data(value.utf8)
-        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        attributes[kSecAttrAccessible as String] = accessible
 
         let status = SecItemAdd(attributes as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError(status: status) }

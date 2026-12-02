@@ -76,6 +76,20 @@ final class APIClientTests: XCTestCase {
         XCTAssertTrue(didReceiveUnauthorized)
     }
 
+    func testLogin401DoesNotInvokeUnauthorizedCallback() async throws {
+        MockURLProtocol.handler = { _ in
+            MockURLProtocol.response(status: 401, body: #"{"message":"Credentials are invalid"}"#)
+        }
+
+        let client = makeClient()
+        client.onUnauthorized = { XCTFail("A rejected login must not trigger a re-login") }
+
+        do {
+            _ = try await client.login(username: "u@example.com", password: "wrong")
+            XCTFail("Expected an error")
+        } catch {}
+    }
+
     func testHTTPErrorDecodesMessageAndFields() async throws {
         MockURLProtocol.handler = { _ in
             MockURLProtocol.response(

@@ -9,10 +9,6 @@ struct LoginResponse: Decodable {
     let bearerToken: String
 }
 
-struct TokenRefreshRequest: Encodable {
-    let bearerToken: String
-}
-
 struct JWTClaims: Decodable {
     struct Authority: Decodable {
         let authority: String

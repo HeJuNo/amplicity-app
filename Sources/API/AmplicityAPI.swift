@@ -2,13 +2,7 @@ import Foundation
 
 extension APIClient {
     func login(username: String, password: String) async throws -> LoginResponse {
-        bearerToken = nil
-        return try await post("/auth/token", body: LoginRequest(username: username, password: password))
-    }
-
-    func refreshToken(_ token: String) async throws -> LoginResponse {
-        bearerToken = token
-        return try await post("/auth/token-refresh", body: TokenRefreshRequest(bearerToken: token))
+        try await post("/auth/token", body: LoginRequest(username: username, password: password))
     }
 
     func profile() async throws -> Profile {
