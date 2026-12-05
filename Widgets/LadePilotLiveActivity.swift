@@ -18,7 +18,7 @@ struct ChargeLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 4) {
                         Image(systemName: "bolt.fill")
-                            .foregroundStyle(statusColor(context.state.status))
+                            .foregroundStyle(StatusDescription.color(context.state.status))
                         Text(context.attributes.deviceName)
                             .font(.caption)
                             .lineLimit(1)
@@ -33,12 +33,12 @@ struct ChargeLiveActivity: Widget {
 
                 DynamicIslandExpandedRegion(.center) {
                     ProgressView(value: progressValue(context.state.progressPercent))
-                        .tint(statusColor(context.state.status))
+                        .tint(StatusDescription.color(context.state.status))
                 }
 
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 10) {
-                        Text(statusLabel(context.state.status))
+                        Text(StatusDescription.label(context.state.status))
                         Spacer()
                         Text(kwhText(context.state.progressKWh))
                         Text("Seit")
@@ -49,16 +49,16 @@ struct ChargeLiveActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: "bolt.fill")
-                    .foregroundStyle(statusColor(context.state.status))
+                    .foregroundStyle(StatusDescription.color(context.state.status))
             } compactTrailing: {
                 Text(percentText(context.state.progressPercent))
                     .font(.caption2)
                     .monospacedDigit()
             } minimal: {
                 Image(systemName: "bolt.fill")
-                    .foregroundStyle(statusColor(context.state.status))
+                    .foregroundStyle(StatusDescription.color(context.state.status))
             }
-            .keylineTint(statusColor(context.state.status))
+            .keylineTint(StatusDescription.color(context.state.status))
         }
     }
 }
@@ -73,9 +73,9 @@ private struct ChargeLockScreenView: View {
                     Text(context.attributes.deviceName)
                         .font(.headline)
                         .lineLimit(1)
-                    Text(statusLabel(context.state.status))
+                    Text(StatusDescription.label(context.state.status))
                         .font(.caption)
-                        .foregroundStyle(statusColor(context.state.status))
+                        .foregroundStyle(StatusDescription.color(context.state.status))
                 }
 
                 Spacer()
@@ -86,7 +86,7 @@ private struct ChargeLockScreenView: View {
             }
 
             ProgressView(value: progressValue(context.state.progressPercent))
-                .tint(statusColor(context.state.status))
+                .tint(StatusDescription.color(context.state.status))
 
             HStack(spacing: 8) {
                 Text(kwhText(context.state.progressKWh))
@@ -98,6 +98,7 @@ private struct ChargeLockScreenView: View {
             .foregroundStyle(.secondary)
         }
         .padding(14)
+        .colorScheme(.dark)
         .activityBackgroundTint(Color.black.opacity(0.85))
         .activitySystemActionForegroundColor(.white)
     }
@@ -116,30 +117,3 @@ private func kwhText(_ value: Double?) -> String {
     return String(format: "%.2f kWh", value)
 }
 
-private func statusColor(_ status: String) -> Color {
-    switch status {
-    case "COMPLETED", "AVAILABLE": .green
-    case "CHARGING", "PREPARING", "AUTHORIZED", "RECONNECT": .blue
-    case "SUSPENDED_EV", "SUSPENDED_EVSE", "SUSPENDED": .orange
-    case "FAULTED", "REJECTED", "EXPIRED", "CANCELLED": .red
-    default: .secondary
-    }
-}
-
-private func statusLabel(_ status: String) -> String {
-    switch status {
-    case "AVAILABLE": "Frei"
-    case "CHARGING": "Lädt"
-    case "OCCUPIED": "Belegt"
-    case "PREPARING": "Startet"
-    case "AUTHORIZED": "Autorisiert"
-    case "SUSPENDED_EV", "SUSPENDED_EVSE", "SUSPENDED": "Pausiert"
-    case "COMPLETED": "Abgeschlossen"
-    case "CANCELLED": "Beendet"
-    case "EXPIRED": "Abgelaufen"
-    case "REJECTED": "Abgelehnt"
-    case "FAULTED": "Fehler"
-    case "RECONNECT": "Verbinde"
-    default: status
-    }
-}

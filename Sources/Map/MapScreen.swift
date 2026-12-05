@@ -32,9 +32,11 @@ struct MapScreen: View {
                             selected = device
                         } label: {
                             marker(for: device)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(device.deviceName ?? device.deviceId)
+                        .accessibilityLabel(markerLabel(device))
                         .accessibilityIdentifier("map.marker")
                     }
                 }
@@ -57,7 +59,7 @@ struct MapScreen: View {
                         Text(message)
                             .font(.footnote)
                         Spacer()
-                        Button("Erneut") {
+                        Button("Erneut laden") {
                             Task { await env.map.load(region: Self.austria) }
                         }
                         .font(.footnote.bold())
@@ -157,6 +159,12 @@ struct MapScreen: View {
 
     private func regionAroundUser(_ coordinate: CLLocationCoordinate2D) -> MKCoordinateRegion {
         MapRegion.around(coordinate, radiusMeters: Double(defaultRadiusKM) * 1_000)
+    }
+
+    private func markerLabel(_ device: MapDevice) -> String {
+        let name = device.deviceName ?? device.deviceId
+        guard let power = device.devicePower, !power.isEmpty else { return name }
+        return "\(name), \(power) kW"
     }
 
     private func marker(for device: MapDevice) -> some View {

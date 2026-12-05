@@ -65,6 +65,7 @@ targets:
     sources:
       - Widgets
       - Sources/LiveActivity/ChargeActivityAttributes.swift
+      - Sources/Views/Components.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.ladepilot.widgets

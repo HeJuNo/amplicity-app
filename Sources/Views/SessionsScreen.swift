@@ -130,12 +130,11 @@ private struct SessionRow: View {
             .frame(width: amountColumnWidth, alignment: .trailing)
         }
         .padding(.vertical, 6)
+        .accessibilityElement(children: .combine)
     }
 
     private var amount: some View {
         ViewThatFits(in: .horizontal) {
-            amountText(.largeTitle)
-            amountText(.title)
             amountText(.title2)
             amountText(.title3)
             amountText(.headline)

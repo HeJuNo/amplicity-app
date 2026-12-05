@@ -101,6 +101,7 @@ struct InvoiceDetailScreen: View {
             let url = FileManager.default.temporaryDirectory
                 .appending(path: "Rechnung-\(invoice.id).pdf")
             try data.write(to: url, options: .atomic)
+            try InvoiceReceipt.appendPage(for: invoice, to: url)
             pdfURL = url
             errorMessage = nil
         } catch {

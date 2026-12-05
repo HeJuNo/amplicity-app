@@ -28,7 +28,7 @@ struct PaymentsScreen: View {
 
                 if items.isEmpty && !isLoading && errorMessage == nil {
                     ContentUnavailableView(
-                        "Noch keine Zahlungen",
+                        "Noch keine Rechnungen",
                         systemImage: "creditcard",
                         description: Text("Bezahlte und offene Ladevorgänge erscheinen hier.")
                     )
@@ -49,6 +49,9 @@ struct PaymentsScreen: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(
+                                selected.contains(invoice.id) ? .isSelected : AccessibilityTraits()
+                            )
                             .accessibilityIdentifier("payments.row")
                         } else {
                             NavigationLink {
@@ -95,7 +98,7 @@ struct PaymentsScreen: View {
                     }
                 }
             }
-            .navigationTitle("Zahlungen")
+            .navigationTitle("Rechnungen")
             .toolbar {
                 if isSelecting {
                     ToolbarItem(placement: .cancellationAction) {
@@ -245,7 +248,7 @@ private struct PaymentRow: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
                     .background(statusColor.opacity(0.15), in: Capsule())
-                    .foregroundStyle(statusColor)
+                    .foregroundStyle(.primary)
 
                 Text(Format.currency(invoice.total, code: invoice.currency ?? "EUR"))
                     .font(.title3.weight(.semibold))
@@ -254,6 +257,7 @@ private struct PaymentRow: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 
     private var statusColor: Color {

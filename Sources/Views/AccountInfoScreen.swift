@@ -232,7 +232,6 @@ struct AccountInfoScreen: View {
                 }
                 Spacer()
                 Text(invoice.isPaid ? "Bezahlt" : "Offen")
-                    .foregroundStyle(invoice.isPaid ? .green : .orange)
             }
             .font(.caption)
             .foregroundStyle(.secondary)

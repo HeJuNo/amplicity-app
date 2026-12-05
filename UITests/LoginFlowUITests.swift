@@ -48,7 +48,7 @@ final class LoginFlowUITests: XCTestCase {
         app.tabBars.buttons["Karte"].firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(identifier: "map.marker").firstMatch.waitForExistence(timeout: 25))
 
-        app.tabBars.buttons["Sitzungen"].firstMatch.tap()
+        app.tabBars.buttons["Ladevorgänge"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Ladevorgänge"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
     }
@@ -56,16 +56,16 @@ final class LoginFlowUITests: XCTestCase {
     func testPaymentsListShowsPayments() throws {
         let app = try launchAndSignIn()
 
-        app.tabBars.buttons["Zahlungen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Zahlungen"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
     }
 
     func testPaymentsSelectionShowsShareAction() throws {
         let app = try launchAndSignIn()
 
-        app.tabBars.buttons["Zahlungen"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Zahlungen"].waitForExistence(timeout: 15))
+        app.tabBars.buttons["Rechnungen"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Rechnungen"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
 
         let select = app.buttons["payments.select"]

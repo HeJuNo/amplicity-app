@@ -21,7 +21,7 @@ struct LoginView: View {
                 VStack(spacing: 24) {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 56, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color("Brand"))
                         .accessibilityHidden(true)
 
                     VStack(spacing: 6) {
@@ -34,7 +34,11 @@ struct LoginView: View {
                     }
 
                     VStack(spacing: 12) {
-                        TextField("E-Mail", text: $username)
+                        TextField(
+                            "E-Mail",
+                            text: $username,
+                            prompt: Text("E-Mail").foregroundStyle(.white.opacity(0.6))
+                        )
                             .textContentType(.username)
                             .keyboardType(.emailAddress)
                             .textInputAutocapitalization(.never)
@@ -43,7 +47,11 @@ struct LoginView: View {
                             .padding(14)
                             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
 
-                        SecureField("Passwort", text: $password)
+                        SecureField(
+                            "Passwort",
+                            text: $password,
+                            prompt: Text("Passwort").foregroundStyle(.white.opacity(0.6))
+                        )
                             .textContentType(.password)
                             .accessibilityIdentifier("login.password")
                             .padding(14)
@@ -70,9 +78,10 @@ struct LoginView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                     }
-                    .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color("Brand"), in: RoundedRectangle(cornerRadius: 12))
                     .foregroundStyle(.black)
-                    .disabled(isSubmitting || username.isEmpty || password.isEmpty)
+                    .disabled(!canSubmit)
+                    .opacity(canSubmit ? 1 : 0.5)
                     .accessibilityIdentifier("login.submit")
 
                     Link("Passwort vergessen?", destination: Config.appURL.appending(path: "auth/forgot-password"))
@@ -82,6 +91,10 @@ struct LoginView: View {
                 .padding(24)
             }
         }
+    }
+
+    private var canSubmit: Bool {
+        !isSubmitting && !username.isEmpty && !password.isEmpty
     }
 
     private func submit() {

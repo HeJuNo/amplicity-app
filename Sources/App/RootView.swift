@@ -29,10 +29,10 @@ struct RootView: View {
                     .tabItem { Label("Karte", systemImage: "map") }
 
                 SessionsScreen()
-                    .tabItem { Label("Sitzungen", systemImage: "bolt.horizontal") }
+                    .tabItem { Label("Ladevorgänge", systemImage: "clock.arrow.circlepath") }
 
                 PaymentsScreen()
-                    .tabItem { Label("Zahlungen", systemImage: "creditcard") }
+                    .tabItem { Label("Rechnungen", systemImage: "creditcard") }
             }
 
             if env.charge.phase == .charging {
@@ -41,7 +41,7 @@ struct RootView: View {
                 } label: {
                     HStack(spacing: 12) {
                         ProgressView()
-                            .tint(.white)
+                            .tint(.black)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Ladung läuft")
                                 .font(.subheadline.weight(.semibold))
@@ -53,9 +53,9 @@ struct RootView: View {
                         Text("Anzeigen")
                             .font(.subheadline.weight(.semibold))
                     }
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.black)
                     .padding(14)
-                    .background(Color.accentColor.opacity(0.92), in: RoundedRectangle(cornerRadius: 14))
+                    .background(Color("Brand"), in: RoundedRectangle(cornerRadius: 14))
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 58)

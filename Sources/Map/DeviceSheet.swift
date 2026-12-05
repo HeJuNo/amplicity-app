@@ -90,6 +90,7 @@ struct DeviceSheet: View {
                                         start(connectorID: connector.connectorId)
                                     }
                                     .buttonStyle(.bordered)
+                                    .accessibilityLabel("Laden an Stecker \(connector.connectorId)")
                                     .disabled(!StatusDescription.isAvailable(connector.status))
                                 }
                             }

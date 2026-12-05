@@ -11,6 +11,7 @@ struct ChargeScreen: View {
     @State private var kwh = 10.0
     @State private var acceptedTerms = false
     @State private var showStopConfirmation = false
+    @ScaledMetric(relativeTo: .largeTitle) private var progressRingSize: CGFloat = 220
 
     private var charge: ChargeStore { env.charge }
 
@@ -224,28 +225,9 @@ struct ChargeScreen: View {
             Text("Zahlung")
                 .font(.headline)
 
-            if !charge.cards.isEmpty {
-                ForEach(charge.cards) { card in
-                    HStack {
-                        Image(systemName: "creditcard")
-                            .foregroundStyle(.secondary)
-                        Text(card.displayName)
-                        Spacer()
-                        if let month = card.expMonth, let year = card.expYear {
-                            Text(String(format: "%02d/%02d", month, year % 100))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                Text("Hinterlegte Karten können für Ladungen derzeit nicht direkt verwendet werden. Die Zahlung erfolgt über Stripe.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("Du zahlst beim Start mit einer Karte über Stripe.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Die Zahlung erfolgt beim Start über Stripe.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
 
             if device.preauthorizeAmount != nil {
                 Toggle(isOn: $preauthorize) {
@@ -274,11 +256,16 @@ struct ChargeScreen: View {
     }
 
     private var termsCard: some View {
-        Toggle(isOn: $acceptedTerms) {
-            Text("Ich habe die [Nutzungsbedingungen](\(Config.termsURL.absoluteString)) gelesen und akzeptiere sie.")
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $acceptedTerms) {
+                Text("Ich akzeptiere die Nutzungsbedingungen.")
+                    .font(.footnote)
+            }
+            .accessibilityIdentifier("charge.terms")
+
+            Link("Nutzungsbedingungen lesen", destination: Config.termsURL)
                 .font(.footnote)
         }
-        .accessibilityIdentifier("charge.terms")
     }
 
     private func startButtonTitle(_ device: DeviceInfo) -> String {
@@ -307,8 +294,10 @@ struct ChargeScreen: View {
                     .rotationEffect(.degrees(-90))
                 VStack(spacing: 4) {
                     Text(Format.percent(charge.progress?.overallProgressPercentage ?? 0))
-                        .font(.system(size: 38, weight: .bold, design: .rounded))
+                        .font(.system(.largeTitle, design: .rounded).weight(.bold))
                         .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     if let kwh = charge.progress?.progressInKwh {
                         Text(Format.kwh(kwh))
                             .font(.subheadline)
@@ -316,7 +305,7 @@ struct ChargeScreen: View {
                     }
                 }
             }
-            .frame(width: 220, height: 220)
+            .frame(width: progressRingSize, height: progressRingSize)
 
             StatusBadge(status: charge.progress?.status)
 
@@ -375,7 +364,7 @@ struct ChargeScreen: View {
                 Text(Format.kwh(kwh))
                     .foregroundStyle(.secondary)
             }
-            Text("Die Abrechnung erscheint unter Zahlungen.")
+            Text("Die Abrechnung erscheint unter Rechnungen.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -430,7 +419,7 @@ struct ChargeScreen: View {
             Text(message)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
-            Button("Erneut versuchen") {
+            Button("Erneut laden") {
                 Task { await charge.load(deviceID: deviceID) }
             }
             .buttonStyle(.borderedProminent)

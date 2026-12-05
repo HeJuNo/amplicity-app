@@ -23,6 +23,7 @@ enum InvoiceShareBuilder {
                 let data = try await api.invoicePDF(id: invoice.id)
                 let url = directory.appending(path: fileName(for: invoice))
                 try data.write(to: url, options: .atomic)
+                try InvoiceReceipt.appendPage(for: invoice, to: url)
                 files.append(url)
             }
 

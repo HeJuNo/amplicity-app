@@ -62,6 +62,6 @@ struct StatusBadge: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(StatusDescription.color(status).opacity(0.15), in: Capsule())
-            .foregroundStyle(StatusDescription.color(status))
+            .foregroundStyle(.primary)
     }
 }
